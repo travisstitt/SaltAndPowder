@@ -55,13 +55,14 @@ On a wide screen with a mouse (at least 900 by 560) the game is laid out as thre
 
 ## The 3D sea (in progress)
 
-The game is being redrawn in 3D in five stages: sea, sky and camera; ships; land; towns and forts; weather, night and finish. Stage 1 is in. Until the last stage the 2D drawing is the default, and the 3D sea is a switch in the log book under "On deck" (wide screens with a mouse only).
+The game is being redrawn in 3D in five stages: sea, sky and camera; ships; land; towns and forts; weather, night and finish. Stages 1 and 2 are in. Until the last stage the 2D drawing is the default, and the 3D sea is a switch in the log book under "On deck" (wide screens with a mouse only).
 
-- **What stage 1 draws.** The sea and sky are drawn in 3D beneath the 2D canvas: swell that follows the game's wind, sun glitter, whitecaps in a blow, a horizon, haze and cloud, with the sun moving through the day. Ships, land and towns are still the 2D drawings. They are painted onto a flat sheet lying on the water, so they tilt with it but have no height yet.
+- **Sea and sky (stage 1).** Drawn in 3D beneath the 2D canvas: swell that follows the game's wind, sun glitter, whitecaps in a blow, a horizon, haze and cloud, with the sun moving through the day. Land and towns are still the 2D drawings, painted onto a flat sheet lying on the water, so they tilt with it but have no height yet.
+- **Ships (stage 2).** One builder in `src/js/22-ships3d.js` makes every class from its measurements in the game: a lofted hull painted in its livery, decks, guns to the true count, masts, yards, sails and standing rigging. Ships of a class and livery share their geometry. Each ship reads her state from the game every frame: heading, heel, the swell under her, sail set (furled, battle, full), yards braced to the wind, canvas holed and then torn as sail damage rises, a topmast gone and then stumps, shot holes as the hull is hurt, her nation's ensign or a white flag when struck, a stern lantern at night, and settling by the bow when she sinks. Shot, powder smoke, flame and splashes are lifted off the water. Name tags and bars stand upright on the screen above each ship.
 - **Two views.** From above, the 3D camera shows exactly what the 2D game shows, pixel for pixel at sea level. `Z` or the binnacle button leans it toward the horizon, north still up. Zooming in leans the view and zooming out levels it; that can be turned off in the log book.
 - **Nothing in the rules changes.** Clicks are traced through the camera onto the sea. The whole end-to-end suite passes over either drawing.
 - **Fallback.** Without WebGL, or if the 3D context is lost, the game stays on or returns to the 2D drawing and says so.
-- **Not yet right when tilted:** name tags and firing lanes lie flat on the water, lantern glow at night is left out, and land beyond the near distance fades into haze.
+- **Not yet right:** ships cast only a soft blurred shadow on the water and none on each other; firing lanes and the "struck her colours" notice lie flat on the sea when tilted; harbour lights are left out when tilted; land beyond the near distance fades into haze.
 
 ## Tests
 
@@ -71,13 +72,13 @@ Four suites, all in headless Chromium (they need Playwright):
 - `node tests/run-tests.js` runs 170 end-to-end checks in under two minutes: the world and ports, sailing and wind, gunnery and surrender, boarding and prizes, the fleet, every port building and the fleet screen through their real buttons, the chart, saving, the 1750s systems, the wider map and traffic, a seven-year unattended voyage, and a phone.
 - `node tests/visual.js` compares nine fixed scenes with the pictures in `tests/baseline/` and checks at five screen sizes, two on the quarterdeck layout with a full fleet of eight and three on the compact one, that no part of the HUD overlaps another or leaves the screen. `--update` rewrites the baselines after an intended change of looks.
 
-- `node tests/view3d.js` runs 15 checks of the 3D sea: it turns on and off, lines up with the 2D game, tilts, takes clicks through the tilted view, matches two baseline pictures, and falls back to 2D in a browser without WebGL. `GFX=3d node tests/run-tests.js` runs the whole end-to-end suite over the 3D sea.
+- `node tests/view3d.js` runs 19 checks of the 3D view: it turns on and off, lines up with the 2D game, tilts, takes clicks through the tilted view, builds every ship class, shows damage, striking, battle sail and sinking, holds forty ships within a placing and draw-call budget, matches two baseline pictures, and falls back to 2D in a browser without WebGL. `GFX=3d node tests/run-tests.js` runs the whole end-to-end suite over the 3D sea.
 
 Every roll of the dice in the game comes from one source that the tests seed, so a failure repeats. The page exposes its test hook only when opened with `#test`.
 
 ## Building
 
-`index.html` is built from `src/` by `python3 build.py`: the page template, the embedded typefaces, three.js r128 from `src/vendor/` (MIT licence), and the script in 22 sections under `src/js/` that are joined in name order. The sections share one scope and are not modules. Edit the sources and rebuild; do not edit `index.html` by hand.
+`index.html` is built from `src/` by `python3 build.py`: the page template, the embedded typefaces, three.js r128 from `src/vendor/` (MIT licence), and the script in 23 sections under `src/js/` that are joined in name order. The sections share one scope and are not modules. Edit the sources and rebuild; do not edit `index.html` by hand.
 
 The typefaces (Alegreya Sans, IM Fell English and IM Fell English SC, all under the SIL Open Font License) are embedded, so the game needs no network and looks the same offline.
 

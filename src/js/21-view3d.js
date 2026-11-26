@@ -37,16 +37,16 @@ function init3(){ if (g3) return true; if (g3Failed || !window.THREE) return fal
     const dome = new T.Mesh(new T.SphereGeometry(1, 32, 16), new T.ShaderMaterial({ uniforms: U, side: T.BackSide, depthTest: false, depthWrite: false, vertexShader: 'varying vec3 vD; void main(){ vD=position; gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.); }',
       fragmentShader: 'precision highp float; uniform sampler2D uNoise; uniform float uT; uniform vec2 uWd; varying vec3 vD;' + SKY + ` void main(){ vec3 d=normalize(vD); d.y=max(d.y,0.); vec3 c=sky(d); vec2 p=d.xz/(d.y+.1)*.11+uWd*uT*.0015; float cl=smoothstep(.5-uGrey*.3,.74,texture2D(uNoise,p).r*.6+texture2D(uNoise,p*2.7+.3).g*.4)*smoothstep(0.,.2,d.y);
           c=mix(c,mix(uHor,vec3(1.),.45-uGrey*.25)+uSunCol*.2*max(dot(d,uSun),0.),cl*(.5+.4*uGrey)); gl_FragColor=vec4(tone(c),1.); }` }));
-    dome.renderOrder = 0; sea.renderOrder = 1; dome.frustumCulled = sea.frustumCulled = false; scene.add(dome, sea);
+    dome.renderOrder = -2; sea.renderOrder = -1; /* sky, then sea, then everything that stands on it */ dome.frustumCulled = sea.frustumCulled = false; scene.add(dome, sea);
     g3 = { T, renderer, scene, camera, U, sea, dome, flatC, flatX, flatTex, FLAT, rect: { x: 0, y: 0, s: 1 }, d: 1000, wdir: null, v: new T.Vector3(), fails: 0 };
     el.addEventListener('webglcontextlost', e => { e.preventDefault(); g3Failed = true; setGfx(false); say('The 3D view was lost, so the game has gone back to its 2D drawing.'); });
-    size3(); return true;
+    ships3Init(); size3(); return true;
   } catch (e){ g3 = null; g3Failed = true; return false; } }
 let g3res = 1; /* tests draw the 3D sea coarsely: the test browser has no graphics card */
 function size3(){ if (!g3) return; g3.renderer.setPixelRatio(dpr*g3res); g3.renderer.setSize(vw, vh, false); g3.camera.aspect = vw/Math.max(1, vh); g3.camera.updateProjectionMatrix(); }
 function setGfx(on, quiet){ gfxWant = !!on; if (gfxWant && deck && !init3()){ gfxWant = false; if (!quiet) say('This browser cannot show the 3D view, so the game keeps its 2D drawing.'); }
   gfx3 = gfxWant && deck && !!g3; $('sea3d').hidden = !gfx3; document.body.classList.toggle('gfx3', gfx3); if (!gfx3){ tilt = 0; } else { size3(); tiltGoal = zoomTilt ? TILT*sm3(1.05, 1.75, zoomMul) : tiltGoal; }
-  const b = $('gfxBtn'); b.textContent = 'Graphics: ' + (gfx3 ? '3D sea (stage 1)' : '2D'); b.setAttribute('aria-pressed', String(gfx3)); if (!quiet) store('gfx', gfxWant ? '3d' : '2d'); tiltSync(); }
+  const b = $('gfxBtn'); b.textContent = 'Graphics: ' + (gfx3 ? '3D sea and ships (stage 2)' : '2D'); b.setAttribute('aria-pressed', String(gfx3)); if (!quiet) store('gfx', gfxWant ? '3d' : '2d'); tiltSync(); }
 function setZoomTilt(on, quiet){ zoomTilt = !!on; const b = $('ztBtn'); b.textContent = 'Zoom tilts the view: ' + (zoomTilt ? 'on' : 'off'); b.setAttribute('aria-pressed', String(zoomTilt)); if (!quiet) store('ztilt', zoomTilt ? '1' : '0'); }
 function tiltSync(){ const b = $('tiltBtn'); b.setAttribute('aria-pressed', String(tiltGoal > .05)); b.textContent = tiltGoal > .05 ? 'Tilted' : 'From above'; }
 function toggleTilt(){ if (!gfx3){ say(deck ? 'The tilted view needs the 3D sea. Turn it on in the log book, under On deck.' : 'The tilted view is for wide screens.'); return; } tiltGoal = tiltGoal > .05 ? 0 : TILT; tiltSync(); }
@@ -73,6 +73,9 @@ function end3(){ /* back to the screen; then the sea and sky are drawn beneath i
   if (g3.wdir == null) g3.wdir = wind.dir; g3.wdir += angd(wind.dir, g3.wdir)*.02; const ws = clamp(wind.str*windMul()*(weather.hur ? 1 + weather.k : 1), .25, 3.2); U.uWd.value.set(Math.cos(g3.wdir), Math.sin(g3.wdir)); U.uCap.value = clamp((ws - .85)/1.6, 0, 1);
   WAVES3.forEach((w, i) => { const c = Math.max(0, Math.cos(w.a - g3.wdir)); U.uAmp.value[i] = .0115*w.l*c*c*c*(.45 + .55*ws); });
   const c = g3.camera, far = g3.d*300; g3.sea.position.set(c.position.x, 0, c.position.z); g3.sea.scale.set(far, 1, far); g3.dome.position.copy(c.position); g3.dome.scale.setScalar(g3.d*200);
-  if (!chartOpen) g3.renderer.render(g3.scene, c); }
+  const dkn = 1 - darkness()*.55; g3.sun.position.copy(U.uSun.value).multiplyScalar(1000); g3.sun.color.setRGB(mix3(1, 1, day), mix3(.62, .96, day), mix3(.36, .88, day)); g3.sun.intensity = up*(1 - .7*wk)*.62*dkn; g3.hemi.intensity = (.34 + .16*day + .14*wk)*dkn; g3.hemi.color.setRGB(mix3(.75, .78, day), mix3(.62, .86, day), mix3(.6, .95, day));
+  S3.pts.n = S3.glow.n = 0; sync3(g3.rect.x, g3.rect.y, g3.rect.x + g3.rect.s, g3.rect.y + g3.rect.s); fx3();
+  for (const P of [S3.pts, S3.glow]){ const G = P.o.geometry; G.attributes.position.needsUpdate = G.attributes.aSize.needsUpdate = G.attributes.aCol.needsUpdate = true; G.setDrawRange(0, P.n); P.o.material.uniforms.uPS.value = vh*dpr*g3res/(2*Math.tan(FOV3*Math.PI/360)); }
+  if (!chartOpen) g3.renderer.render(g3.scene, c); tags3(); }
 const mix3 = (a, b, t) => a + (b - a)*t;
 $('gfxBtn').addEventListener('click', e => { setGfx(!gfx3); e.currentTarget.blur(); }); $('ztBtn').addEventListener('click', e => { setZoomTilt(!zoomTilt); e.currentTarget.blur(); }); $('tiltBtn').addEventListener('click', e => { toggleTilt(); e.currentTarget.blur(); });

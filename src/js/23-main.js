@@ -28,7 +28,7 @@ if (location.hash === '#test') window.__sp = { update, ashore, openPort, closePo
   tradeSail, pickOnChart, pickClick, startTrade, tradePlan, tradeCall, get chartPick(){ return chartPick; }, get chartGeo(){ return chartGeo; },
   say, dock, think, assign, fleetSignal, dispatch, admits, repairCost, payRepairs, taskOut, get dispatches(){ return dispatches;
     }, get dispNew(){ return dispNew; }, MAXSQ, toastTick, get toastQ(){ return toastQ; },
-  setGfx, get gfx3(){ return gfx3; }, set3dRes(v){ g3res = v; size3(); }, setTilt(v){ tilt = tiltGoal = v; tiltSync(); }, get tilt(){ return tilt; }, get tiltGoal(){ return tiltGoal; }, toggleTilt, s2w, w2s, setZoom, get g3rect(){ return g3 && g3.rect; },
+  setGfx, get gfx3(){ return gfx3; }, get ships3(){ return S3.n; }, get views3(){ return S3.views; }, get cls3(){ return S3.cls; }, stillAir(){ drift.x = drift.y = 0; clouds.forEach((c, i) => { c.x = i*977 % 3200; c.y = i*613 % 3200; c.s = 700 + i*55; }); }, bench3(n){ const R = g3.rect, t = performance.now(); for (let i = 0; i < n; i++){ S3.pts.n = S3.glow.n = 0; sync3(R.x, R.y, R.x + R.s, R.y + R.s); fx3(); } return (performance.now() - t)/n; }, get draws3(){ return g3.renderer.info.render.calls; }, set3dRes(v){ g3res = v; size3(); }, setTilt(v){ tilt = tiltGoal = v; tiltSync(); }, get tilt(){ return tilt; }, get tiltGoal(){ return tiltGoal; }, toggleTilt, s2w, w2s, setZoom, get g3rect(){ return g3 && g3.rect; },
   whereIs, get chartMark(){ return chartMark; }, setPace, get pace(){ return paceIdx; }, PACES, earn, makeShip,
   navyStop, shoreAction, spawnRival, rivalTick, RIVALS, get rivals(){ return rivals;
     }, get morale(){ return morale; }, set morale(v){ morale = v; }, get officers(){ return officers;

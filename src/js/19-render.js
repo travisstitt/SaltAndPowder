@@ -89,16 +89,16 @@ function render(dt){
           cx.lineTo(s.x - ch*(hf + 20) + ex, s.y - sh*(hf + 20) + ey); cx.lineTo(s.x - ch*hf, s.y - sh*hf); cx.closePath(); cx.fill();
         cx.strokeStyle = 'rgba(' + col + ',' + (bears ? .5 : .2) + ')'; cx.lineWidth = 1; cx.setLineDash([5, 6]); cx.stroke(); cx.setLineDash([]); } } }
   for (const s of ships) if (s.surrendered && s.sinking == null && s !== prizeShip) drawStruck(s);
-  for (const s of ships) if (!s.docked && s.x > x0-120 && s.x < x1+120 && s.y > y0-120 && s.y < y1+120) drawShip(s);
-  drawShip(p);
-  for (const s of ships) if (!s.docked && s.x > x0-60 && s.x < x1+60 && s.y > y0-60 && s.y < y1+60) drawBars(s);
+  for (const s of ships) if (!s.docked && s.x > x0-120 && s.x < x1+120 && s.y > y0-120 && s.y < y1+120) on3 ? drawShipFlat(s) : drawShip(s);
+  if (!on3) drawShip(p); else if (state !== 'title') drawShipFlat(p);
+  if (!on3) for (const s of ships) if (!s.docked && s.x > x0-60 && s.x < x1+60 && s.y > y0-60 && s.y < y1+60) drawBars(s);
   for (const s of [tracked, mission && mission.ship, fleetTarget]){ if (!s || s.sinking != null || s.surrendered) continue;
     const r = s.t.len*(s === fleetTarget ? .86 : .74); cx.strokeStyle = s === fleetTarget ? '#ff5a4a' : s === tracked ? s.t.tag : '#7fe0d0';
     cx.lineWidth = s === fleetTarget ? 2.6 : 2;
     for (const v of [[-1,-1],[1,-1],[1,1],[-1,1]]){ cx.beginPath(); cx.moveTo(s.x + v[0]*r, s.y + v[1]*(r-12));
       cx.lineTo(s.x + v[0]*r, s.y + v[1]*r); cx.lineTo(s.x + v[0]*(r-12), s.y + v[1]*r); cx.stroke(); } }
 
-  for (const b of balls){ const u = 1 - b.life/b.life0, ht = Math.sin(Math.PI*clamp(u, 0, 1));
+  for (const b of on3 ? [] : balls){ const u = 1 - b.life/b.life0, ht = Math.sin(Math.PI*clamp(u, 0, 1));
     cx.fillStyle = 'rgba(0,15,20,.3)'; circle(cx, b.x + ht*6, b.y + ht*9, 2.4); cx.fill();
     const by = b.y - ht*5, r = 2.3 + ht*1.3;
     if (b.chain){ const c = Math.cos(b.a + time*20)*4.5, n = Math.sin(b.a + time*20)*4.5;
@@ -107,7 +107,7 @@ function render(dt){
       cx.fillStyle = '#0b0b0b'; circle(cx, b.x+c, by+n, r*.8); cx.fill(); circle(cx, b.x-c, by-n, r*.8); cx.fill(); }
     else if (b.grape){ cx.fillStyle = '#141414'; for (let j = 0; j < 5; j++){ circle(cx, b.x + (h1(j*3.7 + b.a) - .5)*9, by + (h1(j*5.3 + b.a) - .5)*9, 1.2); cx.fill(); } }
     else { cx.fillStyle = '#0b0b0b'; circle(cx, b.x, by, r); cx.fill(); cx.fillStyle = 'rgba(255,255,255,.35)'; circle(cx, b.x - r*.3, by - r*.3, r*.35); cx.fill(); } }
-  for (const q of parts){ const t = q.life/q.max;
+  for (const q of parts){ const t = q.life/q.max; if (on3 && (q.k === 'smoke' || q.k === 'splash')) continue;
     if (q.k === 'smoke'){ const g = q.g; cx.fillStyle = 'rgba(' + g + ',' + g + ',' + (g-8) + ',' + (t*.38).toFixed(3) + ')'; circle(cx, q.x, q.y, q.size*(2-t)); cx.fill();
       cx.fillStyle = 'rgba(255,255,255,' + (t*.08).toFixed(3) + ')'; circle(cx, q.x - q.size*.3, q.y - q.size*.3, q.size*(1.1-t*.4)); cx.fill(); }
     else if (q.k === 'splash'){ cx.strokeStyle = 'rgba(235,250,250,' + (t*.8).toFixed(3) + ')'; cx.lineWidth = 1.6; circle(cx, q.x, q.y, q.size + (1-t)*11); cx.stroke();
@@ -123,7 +123,7 @@ function render(dt){
       cx.rotate(q.a + time*.1); cx.fillStyle = 'rgba(122,85,50,' + Math.min(1, t*4).toFixed(3) + ')';
       cx.fillRect(-q.size/2, -1.2, q.size, 2.4); cx.restore(); } }
   cx.globalCompositeOperation = 'lighter';
-  for (const q of parts){ const t = q.life/q.max;
+  for (const q of on3 ? [] : parts){ const t = q.life/q.max;
     if (q.k === 'flash'){ const g = cx.createRadialGradient(q.x, q.y, 0, q.x, q.y, q.size);
       g.addColorStop(0, 'rgba(255,240,190,' + t.toFixed(3) + ')'); g.addColorStop(.4, 'rgba(255,160,60,' + (t*.7).toFixed(3) + ')');
       g.addColorStop(1, 'rgba(255,90,20,0)');
@@ -135,7 +135,7 @@ function render(dt){
     else if (q.k === 'flame'){ cx.fillStyle = 'rgba(255,' + Math.round(110 + 90*t) + ',40,' + (t*.7).toFixed(3) + ')'; circle(cx, q.x, q.y, q.size*(.4 + .6*t)); cx.fill(); } }
   cx.globalCompositeOperation = 'source-over';
 
-  for (const q of smokes){ const t = q.life/q.max, r = q.size*(1 + (1 - t)*2.1);
+  for (const q of on3 ? [] : smokes){ const t = q.life/q.max, r = q.size*(1 + (1 - t)*2.1);
     if (q.x + r < x0 || q.x - r > x1 || q.y + r < y0 || q.y - r > y1) continue; // hanging gunsmoke, over everything on the water
     cx.globalAlpha = Math.min(1, (1 - t)*10)*Math.min(1, t*2.4)*(q.dark ? .34 : .3); cx.drawImage(q.dark ? smokeDark : smokeSpr, q.x - r, q.y - r, r*2, r*2); }
   cx.globalAlpha = 1;

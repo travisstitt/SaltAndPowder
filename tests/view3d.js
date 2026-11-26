@@ -1,11 +1,11 @@
-// The 3D sea (stage 1): it turns on, lines up with the 2D game, tilts, takes clicks through the tilted view, and falls back to 2D without WebGL.
+// The 3D sea and ships (stages 1 and 2): the sea turns on, lines up with the 2D game, tilts, takes clicks through the tilted view, and falls back to 2D without WebGL.
 // Run: node tests/view3d.js [--update]
 const { chromium } = require('playwright'); const fs = require('fs'), path = require('path');
 const URL = 'file://' + path.resolve(__dirname, '..', 'index.html') + '#test', BASE = path.join(__dirname, 'baseline'), UPDATE = process.argv.includes('--update');
 const results = [], check = (name, ok, detail) => results.push({ name, ok: !!ok, detail: detail === undefined ? '' : JSON.stringify(detail) });
 const scene = () => { const g = __sp; g.freeze(false); g.seed(11); g.setDiff('normal'); g.setStart('Kingston'); g.newGame(); g.state = 'play'; g.setCalm(true); g.setPaused(false); g.setChart(false); g.closeMenu(); document.getElementById('title').hidden = true;
   const w = g.weather; w.kind = 'clear'; w.k = 0; w.left = 1e7; w.next = null; g.clock = 60; g.wind.dir = g.wind.tDir = 1; g.wind.timer = 1e6; g.ships.forEach(s => { if (s.owner !== 'player') s.gone = true; }); g.update(.001);
-  g.p.x = g.X(-75); g.p.y = g.Y(15); g.p.h = 0; g.p.speed = 0; g.addFleet({ cls: 'brig', hf: .7, sails: 80, crew: 60, name: 'Sea Hind', cap: { name: 'Anne Morrow', gun: 4, sea: 3 } }, g.p.x - 150, g.p.y - 120, 0); g.setZoom(1); g.update(.02); g.freeze(true); g.setTime(10); };
+  g.p.x = g.X(-75); g.p.y = g.Y(15); g.p.h = 0; g.p.speed = 0; g.addFleet({ cls: 'brig', hf: .7, sails: 80, crew: 60, name: 'Sea Hind', cap: { name: 'Anne Morrow', gun: 4, sea: 3 } }, g.p.x - 150, g.p.y - 120, 0); g.setZoom(1); g.update(.02); g.freeze(true); g.setTime(10); g.stillAir(); }; /* cloud shadows drift with real time; pictures need them where they started */
 (async () => {
   const browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: 1280, height: 760 } }), errors = []; page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   await page.goto(URL); await page.waitForFunction(() => window.__sp); await page.evaluate(() => document.fonts.ready); const ev = (f, a) => page.evaluate(f, a);
@@ -32,7 +32,7 @@ const scene = () => { const g = __sp; g.freeze(false); g.seed(11); g.setDiff('no
   check('3D tilted: screen and sea still map onto each other, north stays up, and a click on the sky is harmless', r.err < .5 && r.north && r.skyFinite && r.a[2], r);
   await page.mouse.click(r.a[0], r.a[1]); await page.waitForTimeout(400); r = await ev(() => ({ sel: __sp.orderSel === __sp.squad()[0], panel: !document.getElementById('orders').hidden }));
   check('3D tilted: clicking one of your ships through the tilted view opens her orders', r.sel && r.panel, r); await ev(() => __sp.closeOrders());
-  await ev(() => { __sp.freeze(true); __sp.setTime(10); }); await page.waitForTimeout(900); await shoot('sea3d-tilted');
+  await ev(() => { __sp.freeze(true); __sp.setTime(10); __sp.stillAir(); }); await page.waitForTimeout(900); await shoot('sea3d-tilted');
   await ev(() => __sp.freeze(false)); await page.click('#tiltBtn'); await page.waitForTimeout(300); r = { btn: await ev(() => __sp.tiltGoal) }; await ev(() => { __sp.setZoom(1.9); }); r.zoomIn = await ev(() => __sp.tiltGoal); await ev(() => { __sp.setZoom(.8); }); r.zoomOut = await ev(() => __sp.tiltGoal);
   check('3D: the binnacle button returns to the view from above, and zooming in leans the view while zooming out levels it', r.btn === 0 && r.zoomIn > .9 && r.zoomOut === 0, r);
   r = await ev(() => { const g = __sp; g.setZoom(1); g.setTilt(.98); const before = [g.p.x, g.p.y, g.gold, g.ships.length]; g.seed(5); const a = []; for (let i = 0; i < 40; i++) g.update(.05); a.push(g.p.x, g.p.y, g.roll()); g.setGfx(false, true); return { a, off: !g.gfx3, hidden: document.getElementById('sea3d').hidden, tilt: g.tilt }; });
@@ -40,6 +40,19 @@ const scene = () => { const g = __sp; g.freeze(false); g.seed(11); g.setDiff('no
   check('3D off again: the game is back on its 2D sea', r.off && r.hidden && r.tilt === 0 && px === 255, [r, px]);
   await ev(() => { __sp.setGfx(true, true); __sp.setTilt(.5); __sp.setChart(true); }); await page.waitForTimeout(500); await page.keyboard.press('Escape'); await ev(() => __sp.openPort(__sp.ports[0])); await page.waitForTimeout(500); r = await ev(() => { const a = __sp.state; __sp.closePort(); return a; });
   check('3D: the chart and a port open and close over it', r === 'port', r);
+  // ---------- stage 2: ships
+  r = await ev(() => { const g = __sp; g.setGfx(true, true); g.setTilt(0); g.setChart(false); g.closeMenu(); g.freeze(false); g.setZoom(.6); g.ships.forEach(s => { if (s.owner !== 'player') s.gone = true; }); g.update(.02); const ks = Object.keys(g.classes), made = [];
+    ks.forEach((c, i) => { const s = g.mk(c, ['en', 'fr', 'es', 'nl', 'pirate'][i % 5], i % 5 === 4 ? 'rover' : i % 3 ? 'patrol' : 'merchant', g.p.x + (i % 4 - 1.5)*190, g.p.y + (Math.floor(i/4) - 1)*170 + 90, i); s.dest = g.ports[2]; s.home = g.ports[0]; made.push(s); }); window.__made = made; return ks.length; }); await page.waitForTimeout(1200);
+  const built = await ev(() => { const g = __sp, v = g.views3; return { n: __made.filter(s => v.has(s) && v.get(s).g.visible).length, flagship: v.has(g.p), keys: g.cls3.size, tris: [...g.cls3.values()].map(c => c.hull.index.count/3).reduce((a, b) => Math.max(a, b), 0) }; });
+  check('3D ships: every class in the game is built and shown, from the longboat to the seventy-four', built.n === r && built.flagship && built.keys >= r, [r, built]);
+  r = await ev(() => { const g = __sp, v = g.views3, a = __made[5], b = __made[6], c = __made[4], d = g.p; a.sails = 4; b.surrendered = true; b.sail = 0; c.sails = 30; d.sail = .5; g.update(.02); return new Promise(res => requestAnimationFrame(() => requestAnimationFrame(() => { const A = v.get(a), B = v.get(b), Cc = v.get(c), D = v.get(d);
+    res({ stumps: A.spars[2].visible && !A.spars[0].visible && !A.fa.visible && !A.lines.visible, white: B.fk === 'white' && !B.fa.visible, hurt: Cc.spars[1].visible, battle: D.fa.visible && D.rigs.every(q => q.gaff || !q.course || !q.course.visible), ensign: v.get(__made[1]).fk }); }))); });
+  check('3D ships: a dismasted ship shows stumps, a struck one furls and flies white, a hurt one loses a topmast, battle sail takes in the courses', r.stumps && r.white && r.hurt && r.battle && r.ensign === 'fr', r);
+  r = await ev(() => { const g = __sp, s = __made[2], before = [g.balls.length, g.p.rl[1]]; g.p.h = 0; g.fire(g.p, 1); g.update(.02); return new Promise(res => requestAnimationFrame(() => requestAnimationFrame(() => { s.hull = 0; s.sinking = .05; s.alive = false; g.update(.2); requestAnimationFrame(() => requestAnimationFrame(() => res({ shot: g.balls.length > before[0], gone: !g.views3.has(s), still: g.ships.indexOf(s) < 0 }))); }))); });
+  check('3D ships: a broadside puts shot in the air, and a ship that sinks is taken off the sea', r.shot && r.gone && r.still, r);
+  r = await ev(() => { const g = __sp; for (let i = 0; i < 28; i++){ const s = g.mk(['frigate', 'brig', 'sloop', 'merchant'][i % 4], ['en', 'fr', 'es'][i % 3], 'patrol', g.p.x + (i % 7 - 3)*120, g.p.y - 420 + Math.floor(i/7)*110, i); s.dest = g.ports[2]; s.home = g.ports[0]; } g.update(.02); return new Promise(res => requestAnimationFrame(() => requestAnimationFrame(() => res({ ships: g.ships3, ms: g.bench3(40), draws: g.draws3 })))); });
+  check('3D ships: forty ships in sight cost under 2 ms a frame to place, and stay under 1,200 draw calls', r.ships >= 38 && r.ms < 2 && r.draws < 1200, r);
+  await ev(() => { const g = __sp; g.setZoom(1); g.ships.forEach(s => { if (s.owner !== 'player') s.gone = true; }); g.update(.02); });
   check('3D: no page errors', errors.length === 0, errors.slice(0, 4)); await page.close(); await browser.close();
   // ---------- without WebGL the game stays on its 2D drawing
   const b2 = await chromium.launch({ args: ['--disable-3d-apis'] }), p2 = await b2.newPage({ viewport: { width: 1280, height: 760 } }), e2 = []; p2.on('pageerror', e => e2.push(e.message));
