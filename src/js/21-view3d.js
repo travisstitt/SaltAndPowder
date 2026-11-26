@@ -1,0 +1,78 @@
+/* ---------- The 3D layer, stage 1: sea, sky and camera ----------
+   The sea and sky are drawn in 3D under the 2D canvas. Ships, land and towns are still the 2D drawings: they are
+   painted onto a flat sheet that lies on the water, so they tilt with it. The rules know nothing of any of this. */
+let gfxWant = false, gfx3 = false, g3 = null, g3Failed = false, tilt = 0, tiltGoal = 0, zoomTilt = true, realLast = 0, mainCx = null;
+const TILT = .98, FOV3 = 30, WAVES3 = [110, 62, 36, 150, 80, 46, 128, 54, 30, 96, 70, 40].map((l, i) => { const a = i/12*TAU + (i % 3)*.11, k = TAU/l; return { a, dx: Math.cos(a), dy: Math.sin(a), k, om: Math.sqrt(9.81*2*k), l }; });
+const sm3 = (a, b, v) => { const t = clamp((v - a)/(b - a), 0, 1); return t*t*(3 - 2*t); };
+function init3(){ if (g3) return true; if (g3Failed || !window.THREE) return false; const T = THREE;
+  try { const el = $('sea3d'), renderer = new T.WebGLRenderer({ canvas: el, antialias: false, powerPreference: 'high-performance' }); if (!renderer.getContext() || renderer.getContext().isContextLost()) throw new Error('no context');
+    const scene = new T.Scene(), camera = new T.PerspectiveCamera(FOV3, 1, 1, 1e6), max = renderer.capabilities.maxTextureSize, FLAT = Math.min(2048, max);
+    const flatC = document.createElement('canvas'); flatC.width = flatC.height = FLAT; const flatX = flatC.getContext('2d'), flatTex = new T.CanvasTexture(flatC); flatTex.generateMipmaps = false; flatTex.minFilter = flatTex.magFilter = T.LinearFilter;
+    /* smooth noise that tiles, in three channels: two serve as a slope for ripples, the third for broad patches of colour */
+    const N = 256, nd = new Uint8Array(N*N*4), r = rng(4242), lat = (per) => { const v = new Float32Array(per*per); for (let i = 0; i < v.length; i++) v[i] = r(); return (x, y) => { const fx = x/N*per, fy = y/N*per, xi = Math.floor(fx), yi = Math.floor(fy), u = fx - xi, w = fy - yi, a = u*u*(3 - 2*u), b = w*w*(3 - 2*w), g = (i, j) => v[((j % per + per) % per)*per + ((i % per + per) % per)];
+      return g(xi, yi)*(1 - a)*(1 - b) + g(xi + 1, yi)*a*(1 - b) + g(xi, yi + 1)*(1 - a)*b + g(xi + 1, yi + 1)*a*b; }; };
+    for (let c = 0; c < 3; c++){ const o = [lat(8), lat(16), lat(32), lat(64)]; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) nd[(y*N + x)*4 + c] = clamp((o[0](x, y)*.5 + o[1](x, y)*.27 + o[2](x, y)*.15 + o[3](x, y)*.08)*255, 0, 255); }
+    for (let i = 3; i < nd.length; i += 4) nd[i] = 255;
+    const noise = new T.DataTexture(nd, N, N, T.RGBAFormat); noise.wrapS = noise.wrapT = T.RepeatWrapping; noise.magFilter = T.LinearFilter; noise.minFilter = T.LinearMipmapLinearFilter; noise.generateMipmaps = true; noise.needsUpdate = true;
+    const U = { uT: { value: 0 }, uSun: { value: new T.Vector3(0, 1, 0) }, uSunCol: { value: new T.Vector3(1, 1, 1) }, uZen: { value: new T.Vector3() }, uHor: { value: new T.Vector3() }, uDeep: { value: new T.Vector3() }, uScat: { value: new T.Vector3() },
+      uW: { value: WAVES3.map(w => new T.Vector4(w.dx, w.dy, w.k, w.om)) }, uAmp: { value: WAVES3.map(() => 0) }, uWd: { value: new T.Vector2(1, 0) }, uCap: { value: 0 }, uPix: { value: .001 }, uD: { value: 1000 }, uGrey: { value: 0 },
+      uFlat: { value: flatTex }, uNoise: { value: noise }, uRect: { value: new T.Vector3(0, 0, 1) } };
+    const SKY = 'uniform vec3 uSun,uSunCol,uZen,uHor; uniform float uGrey; vec3 sky(vec3 d){ float t=max(d.y,0.); vec3 c=mix(uHor,uZen,pow(t,.5)); float s=max(dot(d,uSun),0.); c+=uSunCol*(1.-uGrey)*(pow(s,700.)*10.+pow(s,22.)*.3+pow(s,4.)*.1); return c; } vec3 tone(vec3 c){ c=1.-exp(-c*1.35); return pow(c,vec3(1./2.2)); }';
+    const sea = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI/2), new T.ShaderMaterial({ uniforms: U, depthTest: false, depthWrite: false,
+      vertexShader: 'varying vec3 vP; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
+      fragmentShader: 'precision highp float; uniform float uT,uCap,uPix,uD; uniform vec4 uW[12]; uniform float uAmp[12]; uniform vec2 uWd; uniform vec3 uDeep,uScat,uRect; uniform sampler2D uFlat,uNoise; varying vec3 vP;' + SKY + `
+        void main(){ vec2 q=vP.xz; vec3 tv=cameraPosition-vP; float dist=length(tv); vec3 v=tv/dist; float px=dist*uPix/max(v.y,.12); vec2 g=vec2(0.); float h=0.;
+          for(int i=0;i<12;i++){ float ph=dot(uW[i].xy,q)*uW[i].z-uW[i].w*uT; float a=uAmp[i]*clamp(6.2832/(uW[i].z*px*5.)-.2,0.,1.); h+=a*sin(ph); g+=uW[i].xy*a*uW[i].z*cos(ph); }
+          vec3 n1=texture2D(uNoise,q*.0034+uWd*uT*.004).rgb, n2=texture2D(uNoise,q*.0105-uWd.yx*uT*.006+.37).rgb, n3=texture2D(uNoise,q*.031+uWd*uT*.016+.71).rgb;
+          float rip=.35+.65*clamp(uCap*1.4+.35,0.,1.); g+=((n1.rg-.5)*.3+(n2.rg-.5)*.4+(n3.rg-.5)*.36)*rip;
+          vec3 n=normalize(vec3(-g.x,1.,-g.y)); float fr=.02+.98*pow(1.-max(dot(n,v),0.),5.); vec3 r=reflect(-v,n); r.y=abs(r.y);
+          float big=texture2D(uNoise,q*.00042+.2).b; vec3 body=mix(uDeep,uScat,clamp(h*.07+.26+(big-.5)*.22,0.,1.));
+          float lit=1.-dot(g,normalize(uSun.xz+vec2(.001,.35)))*3.; body*=clamp(lit,.45,1.9)*(.45+.55*clamp(uSun.y*2.5+.15,0.,1.)+.25*uGrey);
+          vec3 col=mix(body,sky(r),fr);
+          float cap=smoothstep(.62,.9,h*.3+(n2.b-.5)*.9+(n3.b-.5)*.5+uCap*.75)*smoothstep(.08,.3,uCap)*clamp(1.5/px,0.,1.); col=mix(col,vec3(.9,.93,.92)*(.4+.75*max(uSun.y,0.)),cap*.85);
+          col=tone(col);
+          vec2 uv=(q-uRect.xy)/uRect.z; if(uv.x>0.&&uv.x<1.&&uv.y>0.&&uv.y<1.){ vec4 f=texture2D(uFlat,vec2(uv.x,1.-uv.y)); float e=smoothstep(0.,.025,min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y))); col=mix(col,f.rgb,f.a*e); }
+          float hz=1.-exp(-pow(max(0.,dist-uD*1.25)/(uD*2.6),2.)); col=mix(col,tone(sky(normalize(vec3(-v.x,.015,-v.z)))),hz);
+          gl_FragColor=vec4(col,1.); }` }));
+    const dome = new T.Mesh(new T.SphereGeometry(1, 32, 16), new T.ShaderMaterial({ uniforms: U, side: T.BackSide, depthTest: false, depthWrite: false, vertexShader: 'varying vec3 vD; void main(){ vD=position; gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.); }',
+      fragmentShader: 'precision highp float; uniform sampler2D uNoise; uniform float uT; uniform vec2 uWd; varying vec3 vD;' + SKY + ` void main(){ vec3 d=normalize(vD); d.y=max(d.y,0.); vec3 c=sky(d); vec2 p=d.xz/(d.y+.1)*.11+uWd*uT*.0015; float cl=smoothstep(.5-uGrey*.3,.74,texture2D(uNoise,p).r*.6+texture2D(uNoise,p*2.7+.3).g*.4)*smoothstep(0.,.2,d.y);
+          c=mix(c,mix(uHor,vec3(1.),.45-uGrey*.25)+uSunCol*.2*max(dot(d,uSun),0.),cl*(.5+.4*uGrey)); gl_FragColor=vec4(tone(c),1.); }` }));
+    dome.renderOrder = 0; sea.renderOrder = 1; dome.frustumCulled = sea.frustumCulled = false; scene.add(dome, sea);
+    g3 = { T, renderer, scene, camera, U, sea, dome, flatC, flatX, flatTex, FLAT, rect: { x: 0, y: 0, s: 1 }, d: 1000, wdir: null, v: new T.Vector3(), fails: 0 };
+    el.addEventListener('webglcontextlost', e => { e.preventDefault(); g3Failed = true; setGfx(false); say('The 3D view was lost, so the game has gone back to its 2D drawing.'); });
+    size3(); return true;
+  } catch (e){ g3 = null; g3Failed = true; return false; } }
+let g3res = 1; /* tests draw the 3D sea coarsely: the test browser has no graphics card */
+function size3(){ if (!g3) return; g3.renderer.setPixelRatio(dpr*g3res); g3.renderer.setSize(vw, vh, false); g3.camera.aspect = vw/Math.max(1, vh); g3.camera.updateProjectionMatrix(); }
+function setGfx(on, quiet){ gfxWant = !!on; if (gfxWant && deck && !init3()){ gfxWant = false; if (!quiet) say('This browser cannot show the 3D view, so the game keeps its 2D drawing.'); }
+  gfx3 = gfxWant && deck && !!g3; $('sea3d').hidden = !gfx3; document.body.classList.toggle('gfx3', gfx3); if (!gfx3){ tilt = 0; } else { size3(); tiltGoal = zoomTilt ? TILT*sm3(1.05, 1.75, zoomMul) : tiltGoal; }
+  const b = $('gfxBtn'); b.textContent = 'Graphics: ' + (gfx3 ? '3D sea (stage 1)' : '2D'); b.setAttribute('aria-pressed', String(gfx3)); if (!quiet) store('gfx', gfxWant ? '3d' : '2d'); tiltSync(); }
+function setZoomTilt(on, quiet){ zoomTilt = !!on; const b = $('ztBtn'); b.textContent = 'Zoom tilts the view: ' + (zoomTilt ? 'on' : 'off'); b.setAttribute('aria-pressed', String(zoomTilt)); if (!quiet) store('ztilt', zoomTilt ? '1' : '0'); }
+function tiltSync(){ const b = $('tiltBtn'); b.setAttribute('aria-pressed', String(tiltGoal > .05)); b.textContent = tiltGoal > .05 ? 'Tilted' : 'From above'; }
+function toggleTilt(){ if (!gfx3){ say(deck ? 'The tilted view needs the 3D sea. Turn it on in the log book, under On deck.' : 'The tilted view is for wide screens.'); return; } tiltGoal = tiltGoal > .05 ? 0 : TILT; tiltSync(); }
+/* the camera: straight down it shows exactly what the 2D view shows; tilted, it leans back toward the south and looks north */
+function cam3(camX, camY){ const c = g3.camera, d = (vh/scale)/(2*Math.tan(FOV3*Math.PI/360)), st = Math.sin(tilt), ct = Math.cos(tilt), fz = camY - d*st*.05; g3.d = d; g3.fx = camX; g3.fz = fz;
+  c.position.set(camX, d*ct, fz + d*st); c.up.set(0, st, -ct); c.lookAt(camX, 0, fz); c.near = d*.02; c.far = d*400; c.updateProjectionMatrix(); c.updateMatrixWorld(true); }
+function s2w(sx, sy, cap){ /* a point on the screen, to the place on the sea beneath it */
+  if (!gfx3 || !g3 || tilt < .002) return [(sx - vw/2)/scale + camNow.x, (sy - vh/2)/scale + camNow.y];
+  const c = g3.camera, v = g3.v.set(sx/vw*2 - 1, 1 - sy/vh*2, .5).unproject(c).sub(c.position).normalize(), far = (cap || 6)*g3.d; let t = v.y < -1e-4 ? -c.position.y/v.y : far; if (t > far) t = far;
+  return [c.position.x + v.x*t, c.position.z + v.z*t]; }
+function w2s(x, y){ if (!gfx3 || !g3 || tilt < .002) return [(x - camNow.x)*scale + vw/2, (y - camNow.y)*scale + vh/2, true];
+  const v = g3.v.set(x, 0, y).project(g3.camera); return [(v.x + 1)/2*vw, (1 - v.y)/2*vh, v.z < 1 && v.z > -1]; }
+function begin3(camX, camY){ /* aim the camera, find the patch of sea in view, and turn the 2D drawing onto the flat sheet that covers it */
+  const now = performance.now(), rdt = Math.min(.1, (now - realLast)/1000 || 0); realLast = now; tilt += (tiltGoal - tilt)*Math.min(1, rdt*4.5); if (Math.abs(tiltGoal - tilt) < .001) tilt = tiltGoal;
+  cam3(camX, camY); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const p2 of [[0, 0], [vw, 0], [0, vh], [vw, vh], [vw/2, 0]]){ const w = s2w(p2[0], p2[1], 3.3); x0 = Math.min(x0, w[0]); x1 = Math.max(x1, w[0]); y0 = Math.min(y0, w[1]); y1 = Math.max(y1, w[1]); }
+  const s = Math.min(Math.max(x1 - x0, y1 - y0)*1.03, Math.max(vw, vh)/scale*4), R = g3.rect; R.s = s; R.x = (x0 + x1)/2 - s/2; R.y = y1 + s*.015 - s; /* a square, its southern edge just below the foot of the screen */
+  mainCx = cx; cx = g3.flatX; cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, g3.FLAT, g3.FLAT); return g3.FLAT/s; }
+function end3(){ /* back to the screen; then the sea and sky are drawn beneath it */
+  cx = mainCx; mainCx = null; scale = baseScale*zoomMul; const U = g3.U, T = g3.T; g3.flatTex.needsUpdate = true; U.uT.value = time; U.uRect.value.set(g3.rect.x, g3.rect.y, g3.rect.s); U.uD.value = g3.d; U.uPix.value = 2*Math.tan(FOV3*Math.PI/360)/Math.max(1, vh*dpr);
+  const hr = (clock/DAY*24 + 8) % 24, sa = sunAt(), az = (hr - 13)/24*TAU, ce = Math.sqrt(Math.max(0, 1 - sa*sa)), day = sm3(-.02, .38, sa), up = sm3(-.14, .04, sa), wk = weather.kind === 'clear' ? 0 : weather.k*(weather.kind === 'fog' ? .8 : weather.kind === 'storm' ? 1 : .6);
+  U.uSun.value.set(-Math.sin(az)*ce, Math.max(sa, .05), .5*ce).normalize(); const L = (a, b, t, o) => o.set(mix3(a[0], b[0], t), mix3(a[1], b[1], t), mix3(a[2], b[2], t)), G = (o, g, t) => o.set(mix3(o.x, g, t), mix3(o.y, g*1.03, t), mix3(o.z, g*1.06, t));
+  L([1, .34, .1], [1, .93, .8], day, U.uSunCol.value).multiplyScalar(up*(1 - .85*wk)); G(L([.07, .1, .2], [.1, .3, .62], day, U.uZen.value), .32, wk); G(L([.75, .3, .12], [.62, .76, .86], day, U.uHor.value), .5, wk);
+  G(L([.006, .03, .06], [.008, .075, .15], day, U.uDeep.value), .05, wk*.6); G(L([.03, .11, .13], [.03, .34, .36], day, U.uScat.value), .14, wk*.6); U.uGrey.value = wk;
+  if (g3.wdir == null) g3.wdir = wind.dir; g3.wdir += angd(wind.dir, g3.wdir)*.02; const ws = clamp(wind.str*windMul()*(weather.hur ? 1 + weather.k : 1), .25, 3.2); U.uWd.value.set(Math.cos(g3.wdir), Math.sin(g3.wdir)); U.uCap.value = clamp((ws - .85)/1.6, 0, 1);
+  WAVES3.forEach((w, i) => { const c = Math.max(0, Math.cos(w.a - g3.wdir)); U.uAmp.value[i] = .0115*w.l*c*c*c*(.45 + .55*ws); });
+  const c = g3.camera, far = g3.d*300; g3.sea.position.set(c.position.x, 0, c.position.z); g3.sea.scale.set(far, 1, far); g3.dome.position.copy(c.position); g3.dome.scale.setScalar(g3.d*200);
+  if (!chartOpen) g3.renderer.render(g3.scene, c); }
+const mix3 = (a, b, t) => a + (b - a)*t;
+$('gfxBtn').addEventListener('click', e => { setGfx(!gfx3); e.currentTarget.blur(); }); $('ztBtn').addEventListener('click', e => { setZoomTilt(!zoomTilt); e.currentTarget.blur(); }); $('tiltBtn').addEventListener('click', e => { toggleTilt(); e.currentTarget.blur(); });

@@ -8,6 +8,7 @@ function start(data){
   data = data || {};
   const sz = +recall('zoom'); if (sz) zoomMul = clamp(sz, .3, 2);
   setDiff(recall('diff')); resize(); newGame(data.p ? data : null); setDiff(diff); refreshTitle();
+  setZoomTilt(recall('ztilt') !== '0', true); setGfx(recall('gfx') === '3d', true);
   const sp = recall('pace'), sa = recall('aim'); setPace(sp == null ? 1 : +sp); setAssist(sa == null ? true : sa === '1');
   if (data.p){ $('title').hidden = true; state = 'play'; }
   requestAnimationFrame(frame);
@@ -27,6 +28,7 @@ if (location.hash === '#test') window.__sp = { update, ashore, openPort, closePo
   tradeSail, pickOnChart, pickClick, startTrade, tradePlan, tradeCall, get chartPick(){ return chartPick; }, get chartGeo(){ return chartGeo; },
   say, dock, think, assign, fleetSignal, dispatch, admits, repairCost, payRepairs, taskOut, get dispatches(){ return dispatches;
     }, get dispNew(){ return dispNew; }, MAXSQ, toastTick, get toastQ(){ return toastQ; },
+  setGfx, get gfx3(){ return gfx3; }, set3dRes(v){ g3res = v; size3(); }, setTilt(v){ tilt = tiltGoal = v; tiltSync(); }, get tilt(){ return tilt; }, get tiltGoal(){ return tiltGoal; }, toggleTilt, s2w, w2s, setZoom, get g3rect(){ return g3 && g3.rect; },
   whereIs, get chartMark(){ return chartMark; }, setPace, get pace(){ return paceIdx; }, PACES, earn, makeShip,
   navyStop, shoreAction, spawnRival, rivalTick, RIVALS, get rivals(){ return rivals;
     }, get morale(){ return morale; }, set morale(v){ morale = v; }, get officers(){ return officers;

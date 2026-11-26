@@ -13,7 +13,7 @@ function landLayer(g, k, detail){
   g.strokeStyle = '#e3d199'; g.lineWidth = (detail ? 1.6 : 1.1)/k; lands.forEach(l => g.stroke(l.path)); g.restore();
 }
 function resize(){
-  placeHud(); dpr = Math.min(2, window.devicePixelRatio || 1); vw = cv.clientWidth; vh = cv.clientHeight;
+  placeHud(); dpr = Math.min(2, window.devicePixelRatio || 1); vw = cv.clientWidth; vh = cv.clientHeight; if (gfxWant !== gfx3 || gfx3 && !deck) setGfx(gfxWant, true); size3();
   cv.width = Math.round(vw*dpr); cv.height = Math.round(vh*dpr);
   baseScale = clamp(Math.sqrt(vw*vh)/620, .85, 2); scale = baseScale*zoomMul;
   const cs = getComputedStyle($('hud'));

@@ -1,18 +1,19 @@
 function render(dt){
   time += dt;
-  cx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  cx.fillStyle = C.sea; cx.fillRect(0, 0, vw, vh);
+  if (mainCx){ cx = mainCx; mainCx = null; scale = baseScale*zoomMul; } /* a frame that failed part-way leaves nothing behind */
   const sk = shake > .3 ? shake : 0;
   const camX = p.x + Math.cos(p.h)*30 + rand(-sk, sk), camY = p.y + Math.sin(p.h)*30 + rand(-sk, sk); camNow.x = camX; camNow.y = camY;
-  const hw = vw/scale/2, hh2 = vh/scale/2, x0 = camX-hw, y0 = camY-hh2, x1 = camX+hw, y1 = camY+hh2;
+  const on3 = gfx3 && !!g3; let kf = 0; if (on3){ cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, vw, vh); kf = begin3(camX, camY); scale = kf; } /* with the 3D sea the world is painted on a sheet lying on the water */
+  else { cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.fillStyle = C.sea; cx.fillRect(0, 0, vw, vh); }
+  const hw = vw/scale/2, hh2 = vh/scale/2, x0 = on3 ? g3.rect.x : camX-hw, y0 = on3 ? g3.rect.y : camY-hh2, x1 = on3 ? g3.rect.x + g3.rect.s : camX+hw, y1 = on3 ? g3.rect.y + g3.rect.s : camY+hh2;
   const wc = Math.cos(wind.dir), wn = Math.sin(wind.dir);
   drift.x += wc*dt*26*wind.str; drift.y += wn*dt*26*wind.str;
-  cx.save(); cx.translate(vw/2, vh/2); cx.scale(scale, scale); cx.translate(-camX, -camY);
+  cx.save(); if (on3){ cx.scale(kf, kf); cx.translate(-x0, -y0); } else { cx.translate(vw/2, vh/2); cx.scale(scale, scale); cx.translate(-camX, -camY); }
 
-  for (const L of [[patDark, 2.6, .35], [patLight, 1.5, 1], [patFine, 1, 1.5]]){ const ox = drift.x*L[2], oy = drift.y*L[2], k = L[1];
+  for (const L of on3 ? [] : [[patDark, 2.6, .35], [patLight, 1.5, 1], [patFine, 1, 1.5]]){ const ox = drift.x*L[2], oy = drift.y*L[2], k = L[1];
     cx.save(); cx.translate(ox, oy); cx.scale(k, k); cx.fillStyle = L[0]; cx.fillRect((x0-ox)/k, (y0-oy)/k, (x1-x0)/k, (y1-y0)/k); cx.restore(); }
   const G = scale < .6 ? 192 : 96, ox = drift.x*.55, oy = drift.y*.55; cx.lineWidth = 1.2; cx.lineCap = 'round';
-  for (let gx = Math.floor((x0-ox)/G); gx <= Math.floor((x1-ox)/G); gx++) for (let gy = Math.floor((y0-oy)/G); gy <= Math.floor((y1-oy)/G); gy++){
+  for (let gx = Math.floor((x0-ox)/G); !on3 && gx <= Math.floor((x1-ox)/G); gx++) for (let gy = Math.floor((y0-oy)/G); gy <= Math.floor((y1-oy)/G); gy++){
     const f = hh(gx, gy, 1), f2 = hh(gx, gy, 2), ph = .5 + .5*Math.sin(time*1.1 + f*TAU), al = .05 + .16*ph;
     const wx = gx*G + f*G + ox, wy = gy*G + f2*G + oy, w = 6 + f2*8;
     cx.strokeStyle = 'rgba(3,30,40,' + (al*.9).toFixed(3) + ')'; cx.beginPath(); cx.moveTo(wx-w, wy+2.5); cx.quadraticCurveTo(wx, wy-3, wx+w, wy+2.5); cx.stroke();
@@ -24,7 +25,7 @@ function render(dt){
   if (x0 < 0) cx.fillRect(x0, y0, -x0, y1-y0); if (x1 > W) cx.fillRect(W, y0, x1-W, y1-y0);
   if (y0 < 0) cx.fillRect(Math.max(0, x0), y0, Math.min(W, x1)-Math.max(0, x0), -y0); if (y1 > H) cx.fillRect(Math.max(0, x0), H, Math.min(W, x1)-Math.max(0, x0), y1-H);
 
-  const lod = scale*dpr < .95, budget = { n: lod ? 5 : 2 };
+  const lod = (on3 ? scale : scale*dpr) < .95, budget = { n: lod ? 5 : 2 };
   for (let tj = Math.max(0, Math.floor((y0-80)/TS)); tj <= Math.min(Math.ceil(H/TS)-1, Math.floor((y1+80)/TS)); tj++)
     for (let ti = Math.max(0, Math.floor((x0-80)/TS)); ti <= Math.min(TGW-1, Math.floor((x1+80)/TS)); ti++){
       if (!tileLand[tj*TGW+ti]) continue; const t = tileAt(ti, tj, budget, lod) || (lod ? tiles.get(tj*TGW + ti) : tilesLo.get(tj*TGW + ti)); if (t) cx.drawImage(t, ti*TS, tj*TS, TS, TS); }
@@ -159,6 +160,8 @@ function render(dt){
     cx.fillText(f.txt, f.x, f.y); }
   cx.globalAlpha = 1;
   cx.restore();
+  if (on3) end3();
+  const leaning = on3 && tilt > .02; /* what is drawn straight onto the screen in world places only fits the view from above */
 
   if (!reduced){ cx.strokeStyle = 'rgba(239,246,246,.08)'; cx.lineWidth = 1;
     for (const s of streaks){ s.x += wc*dt*260*wind.str*s.s/vw; s.y += wn*dt*260*wind.str*s.s/vh;
@@ -176,9 +179,9 @@ function render(dt){
     const glow = (x, y, r, a) => { const g = cx.createRadialGradient(x, y, 0, x, y, r);
       g.addColorStop(0, 'rgba(255,205,120,' + (a*la).toFixed(3) + ')'); g.addColorStop(1, 'rgba(255,170,70,0)');
       cx.fillStyle = g; circle(cx, x, y, r); cx.fill(); };
-    for (const s of ships.concat([p])){ if (s.sinking != null || s.x < x0-80 || s.x > x1+80 || s.y < y0-80 || s.y > y1+80) continue;
+    for (const s of ships.concat([p])){ if (leaning || s.sinking != null || s.x < x0-80 || s.x > x1+80 || s.y < y0-80 || s.y > y1+80) continue;
       glow(s.x - Math.cos(s.h)*s.t.len*.48, s.y - Math.sin(s.h)*s.t.len*.48, 30, .5); glow(s.x + Math.cos(s.h)*s.t.len*.2, s.y + Math.sin(s.h)*s.t.len*.2, 16, .25); }
-    for (const q of ports){ if (!q.b || q.x < x0-260 || q.x > x1+260 || q.y < y0-260 || q.y > y1+260) continue;
+    for (const q of ports){ if (leaning || !q.b || q.x < x0-260 || q.x > x1+260 || q.y < y0-260 || q.y > y1+260) continue;
       const lk = q.spec.land ? .72 : 1; cx.save(); cx.translate(q.x, q.y); cx.scale(lk, lk); cx.translate(-q.x, -q.y);
       const u = q.P(-q.depth*.5, 0); glow(u[0], u[1], q.span + 70, .22); cx.fillStyle = 'rgba(255,215,130,' + (.75*la).toFixed(3) + ')';
       q.b.forEach((b, i) => { if (i % 3 === 1) return; const w = q.P(b.a + 2, b.b); cx.fillRect(w[0] - 1.5, w[1] - 1.5, 3, 3); });
@@ -206,7 +209,7 @@ function render(dt){
   cx.fillStyle = vignette; cx.fillRect(0, 0, vw, vh);
 
   if (state === 'play' && !chartOpen){
-    const on = (x, y) => { const sx = (x - camX)*scale + vw/2, sy = (y - camY)*scale + vh/2; return [sx, sy, sx > 54 && sx < vw-54 && sy > 54 && sy < vh-54]; };
+    const on = (x, y) => { const w = w2s(x, y), sx = w[2] ? w[0] : w[0] < vw/2 ? vw + 500 : -500, sy = w[2] ? w[1] : -500; return [sx, sy, sx > 54 && sx < vw-54 && sy > 54 && sy < vh-54]; };
     const lg = (x, y) => Math.max(1, Math.round(Math.hypot(x-p.x, y-p.y)/DEG*20)) + ' lg';
     const badge = (x, y, col, text, icon) => { const a = on(x, y); if (a[2]) return;
       pointer(a[0], a[1], () => { cx.fillStyle = 'rgba(8,25,30,.85)'; circle(cx, 0, 0, 20); cx.fill(); cx.strokeStyle = col; cx.lineWidth = 2; cx.stroke(); icon();

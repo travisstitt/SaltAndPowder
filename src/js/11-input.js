@@ -58,6 +58,7 @@ addEventListener('keydown', e => {
   else if (e.code === 'KeyV' && !e.repeat) openFleet('F');
   else if (e.code === 'KeyP' && !e.repeat) setPaused(!paused);
   else if (e.code === 'KeyN' && !e.repeat && course){ autoHelm = !autoHelm; p.path = null; say(autoHelm ? 'The helmsman steers for ' + course.name + '.' : 'You have the helm.'); }
+  else if (e.code === 'KeyZ' && !e.repeat) toggleTilt();
   else if (e.code === 'KeyG' && !e.repeat) cycleForm();
   else if (e.code === 'KeyH' && !e.repeat) cycleOrders();
   else if ((e.code === 'Escape' || e.code === 'KeyL') && !e.repeat) openMenu();
@@ -80,7 +81,7 @@ function recall(k){ try { return localStorage.getItem('sp.' + k); } catch (_){ r
 let paceOut = null; /* the pace you were sailing at, kept while you lie in port */
 function setPace(i, quiet){ paceIdx = clamp(i|0, 0, PACES.length-1); $('paceBtn').textContent = 'Pace: ' + PACES[paceIdx][1]; if (!quiet) store('pace', paceIdx); }
 function setAssist(on){ assist = !!on; $('aimBtn').textContent = 'Aim: ' + (assist ? 'on' : 'off'); $('aimBtn').setAttribute('aria-pressed', assist); store('aim', assist ? 1 : 0); }
-function setZoom(z){ zoomMul = clamp(z, .3, 2); scale = baseScale*zoomMul; store('zoom', zoomMul.toFixed(2)); }
+function setZoom(z){ zoomMul = clamp(z, .3, 2); scale = baseScale*zoomMul; store('zoom', zoomMul.toFixed(2)); if (gfx3 && zoomTilt){ tiltGoal = TILT*sm3(1.05, 1.75, zoomMul); tiltSync(); } }
 addEventListener('wheel', e => { if (state !== 'play' || menuOpen) return; e.preventDefault();
   if (chartOpen) chartV.z = clamp(chartV.z*Math.exp(-e.deltaY*.0015), 1, 5); else setZoom(zoomMul*Math.exp(-e.deltaY*.0015)); }, { passive: false });
 const touches = new Map(); let pinch = 0;
@@ -112,7 +113,7 @@ cv.addEventListener('click', e => {
   const m = chartRect();
   if (state !== 'play') return;
   if (e.clientX >= m.x && e.clientX <= m.x + m.w && e.clientY >= m.y && e.clientY <= m.y + m.h){ setChart(true); return; }
-  const wx = (e.clientX - vw/2)/scale + camNow.x, wy = (e.clientY - vh/2)/scale + camNow.y;
+  const wp = s2w(e.clientX, e.clientY), wx = wp[0], wy = wp[1];
     let hit = null, bd = 70, mine = null, bm = 60; // a click on one of your ships opens her orders; on an enemy, names her the target
   for (const o of [p].concat(squad())){ const d = Math.hypot(o.x-wx, o.y-wy); if (d < bm){ bm = d; mine = o; } }
   for (const o of ships){ if (o.owner === 'player' || o.sinking != null || o.released || o.surrendered) continue; const d = Math.hypot(o.x-wx, o.y-wy); if (d < bd){ bd = d; hit = o; } }

@@ -33,6 +33,7 @@ const HELPERS = () => {
   page.on('pageerror', e => errors.push(e.message + ' @ ' + ((e.stack || '').split('\n')[1] || '').trim()));
   page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
   await page.goto(URL); await page.waitForFunction(() => window.__sp, null, { timeout: 30000 }); await page.evaluate(HELPERS);
+  if (process.env.GFX === '3d') await page.evaluate(() => { __sp.setGfx(true, true); __sp.set3dRes(.3); }); /* GFX=3d runs the whole suite over the 3D sea: no rule may depend on how the world is drawn */
   const ev = (fn, arg) => page.evaluate(fn, arg);
   const errCount = () => errors.length;
 

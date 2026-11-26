@@ -4,7 +4,7 @@ A top-down pirate sailing game set in the West Indies and along the coast of Nor
 
 ## Play
 
-Open `index.html` in a browser. It is one file with nothing to install; the typefaces are embedded, so it makes no network requests.
+Open `index.html` in a browser. It is one file with nothing to install; the typefaces and the 3D library are built in, so it makes no network requests.
 
 ## Controls
 
@@ -37,6 +37,7 @@ Open `index.html` in a browser. It is one file with nothing to install; the type
 | Set sail, fire a broadside, change shot | click the binnacle: the sail chips, the two gun dials, the shot chip |
 | Log book: save, load, difficulty | `Esc` or `L` |
 | Mute | `M` |
+| With the 3D sea: look from above, or tilted toward the horizon | `Z` (or the button on the binnacle) |
 
 On a touch screen, on-screen buttons replace the keys.
 
@@ -52,19 +53,31 @@ On a wide screen with a mouse (at least 900 by 560) the game is laid out as thre
 - **The town paintings** are made with the same water, sand, trees, roofs and ship drawings as the sea view. Roofs and churches follow the nation that holds the town.
 - **The chart** is drawn in ink on parchment, with rhumb lines, compass roses and place names. Zoom with the wheel or the + and − buttons; drag to move. A set course is a dotted red line with its length in leagues. Your home port is the green star.
 
+## The 3D sea (in progress)
+
+The game is being redrawn in 3D in five stages: sea, sky and camera; ships; land; towns and forts; weather, night and finish. Stage 1 is in. Until the last stage the 2D drawing is the default, and the 3D sea is a switch in the log book under "On deck" (wide screens with a mouse only).
+
+- **What stage 1 draws.** The sea and sky are drawn in 3D beneath the 2D canvas: swell that follows the game's wind, sun glitter, whitecaps in a blow, a horizon, haze and cloud, with the sun moving through the day. Ships, land and towns are still the 2D drawings. They are painted onto a flat sheet lying on the water, so they tilt with it but have no height yet.
+- **Two views.** From above, the 3D camera shows exactly what the 2D game shows, pixel for pixel at sea level. `Z` or the binnacle button leans it toward the horizon, north still up. Zooming in leans the view and zooming out levels it; that can be turned off in the log book.
+- **Nothing in the rules changes.** Clicks are traced through the camera onto the sea. The whole end-to-end suite passes over either drawing.
+- **Fallback.** Without WebGL, or if the 3D context is lost, the game stays on or returns to the 2D drawing and says so.
+- **Not yet right when tilted:** name tags and firing lanes lie flat on the water, lantern glow at night is left out, and land beyond the near distance fades into haze.
+
 ## Tests
 
-Three suites, all in headless Chromium (they need Playwright):
+Four suites, all in headless Chromium (they need Playwright):
 
 - `node tests/rules.js` runs 42 fast checks in a few seconds: prices, gunnery arithmetic, the law of prize and reputation, the calendar, promotion, wages, the port list, a performance budget (a tick with fifty ships must cost under 3 ms), and saved games from three formats in `tests/fixtures/` loading into the present game. `--make-fixture` rewrites the current-format fixture.
 - `node tests/run-tests.js` runs 170 end-to-end checks in under two minutes: the world and ports, sailing and wind, gunnery and surrender, boarding and prizes, the fleet, every port building and the fleet screen through their real buttons, the chart, saving, the 1750s systems, the wider map and traffic, a seven-year unattended voyage, and a phone.
 - `node tests/visual.js` compares nine fixed scenes with the pictures in `tests/baseline/` and checks at five screen sizes, two on the quarterdeck layout with a full fleet of eight and three on the compact one, that no part of the HUD overlaps another or leaves the screen. `--update` rewrites the baselines after an intended change of looks.
 
+- `node tests/view3d.js` runs 15 checks of the 3D sea: it turns on and off, lines up with the 2D game, tilts, takes clicks through the tilted view, matches two baseline pictures, and falls back to 2D in a browser without WebGL. `GFX=3d node tests/run-tests.js` runs the whole end-to-end suite over the 3D sea.
+
 Every roll of the dice in the game comes from one source that the tests seed, so a failure repeats. The page exposes its test hook only when opened with `#test`.
 
 ## Building
 
-`index.html` is built from `src/` by `python3 build.py`: the page template, the embedded typefaces, and the script in 21 sections under `src/js/` that are joined in name order. The sections share one scope and are not modules. Edit the sources and rebuild; do not edit `index.html` by hand.
+`index.html` is built from `src/` by `python3 build.py`: the page template, the embedded typefaces, three.js r128 from `src/vendor/` (MIT licence), and the script in 22 sections under `src/js/` that are joined in name order. The sections share one scope and are not modules. Edit the sources and rebuild; do not edit `index.html` by hand.
 
 The typefaces (Alegreya Sans, IM Fell English and IM Fell English SC, all under the SIL Open Font License) are embedded, so the game needs no network and looks the same offline.
 

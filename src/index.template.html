@@ -22,7 +22,7 @@ body{margin:0}[hidden]{display:none!important}
 html,body{height:100%}
 body{background:var(--sea-deep);color:var(--bone);font-family:var(--body);font-size:16px;overflow:hidden;
   touch-action:none;-webkit-user-select:none;user-select:none}
-canvas#sea{position:fixed;inset:0;width:100%;height:100%;display:block}
+canvas#sea,canvas#sea3d{position:fixed;inset:0;width:100%;height:100%;display:block}
 #hud{position:fixed;inset:0;pointer-events:none;
   padding-block:calc(12px + env(safe-area-inset-top,0px)) calc(12px + env(safe-area-inset-bottom,0px));
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
@@ -349,6 +349,8 @@ body.tight #target{top:calc(var(--bar,48px) + 24px);left:calc(50% - 180px)}
 #binRow{grid-column:1/-1;display:flex;gap:4px;justify-content:center;margin-top:5px;align-items:center}
 #binRow button{font-size:12px;padding:2px 9px;border-radius:10px;border-color:rgba(201,162,74,.5);color:var(--bone-dim);background:rgba(8,34,43,.8);white-space:nowrap}
 #binRow button[aria-pressed="true"]{background:var(--brass);color:#22160b;border-color:var(--brass);font-weight:700}
+body:not(.gfx3) #tiltBtn{display:none}
+#binRow #tiltBtn{border-radius:3px;margin-left:8px}
 #binRow #shotBtn{border-radius:3px;color:var(--bone);font-family:var(--display);letter-spacing:.04em;font-size:13px;margin-left:8px;padding:2px 10px}
 body.deck .bottom{position:fixed;left:0;right:0;top:calc(50% + 84px);margin:0;pointer-events:none;gap:6px}
 body.deck .bottom>*{pointer-events:auto}
@@ -493,6 +495,7 @@ table.mk td.bt button{min-width:44px;padding:3px 9px;font-size:13px;font-weight:
 
 </head>
 <body>
+<canvas id="sea3d" aria-hidden="true" hidden></canvas>
 <canvas id="sea" aria-label="The sea: your ship, islands, ports and other vessels"></canvas>
 
 <div id="hud">
@@ -553,7 +556,7 @@ table.mk td.bt button{min-width:44px;padding:3px 9px;font-size:13px;font-weight:
     <div class="mid"><svg id="rose" viewBox="-66 -66 132 132" width="132" height="132" role="img" aria-label="Compass: the pale needle is your heading, the gold arrow the wind"><circle r="62" class="r0"/><circle r="52" class="r1"/><g id="roseTicks"></g><text y="-27" class="rN">N</text><text x="35" y="4" class="rD">E</text><text x="-35" y="4" class="rD">W</text><text y="38" class="rD">S</text><g id="roseShip"><path d="M24 0L-16 9L-9 0L-16-9Z"/></g><g id="roseWind"><path d="M-33 0L-46 6.5L-46-6.5Z"/><line x1="-60" x2="-46"/></g></svg>
       <div class="read plate"><span class="sc" id="posN"></span> <b id="knots"></b></div></div>
     <button type="button" class="gun" id="gunS" title="Fire the starboard broadside (E)"><svg viewBox="-37 -37 74 74" width="74" height="74" aria-hidden="true"><circle r="30" class="g0"/><circle r="30" class="g1" id="arcS" transform="rotate(-90)"/></svg><b>E</b><span class="k" id="gunST">Starboard guns</span></button>
-    <div id="binRow" role="group" aria-label="Sail and shot"><button type="button" data-sail="0" title="Furl the sails (S)">Furled</button><button type="button" data-sail="1" title="Battle sail">Battle</button><button type="button" data-sail="2" title="Full sail (W)">Full sail</button></div>
+    <div id="binRow" role="group" aria-label="Sail and shot"><button type="button" data-sail="0" title="Furl the sails (S)">Furled</button><button type="button" data-sail="1" title="Battle sail">Battle</button><button type="button" data-sail="2" title="Full sail (W)">Full sail</button><button type="button" id="tiltBtn" aria-pressed="false" title="Look from above or tilted toward the horizon (Z)">From above</button></div>
   </div>
   <div class="bottom">
     <div id="orders" role="group" aria-label="Combat orders" hidden>
@@ -704,11 +707,13 @@ table.mk td.bt button{min-width:44px;padding:3px 9px;font-size:13px;font-weight:
     <p class="note">Each can be lean, normal or rich. They apply at once and are remembered on this device.</p>
     <div class="dk"><ul class="ledger"><li class="sec">On deck</li></ul>
     <div class="seg" id="menuOpts" role="group" aria-label="Aim, sound, zoom and full screen"></div>
+    <div class="seg" role="group" aria-label="Graphics"><button type="button" id="gfxBtn" aria-pressed="false" title="Draw the sea and sky in 3D. Ships, land and towns are still the 2D drawings at this stage.">Graphics: 2D</button><button type="button" id="ztBtn" aria-pressed="true" title="With the 3D sea: zooming in leans the view toward the horizon">Zoom tilts the view: on</button></div>
+    <p class="note">The 3D sea is work in progress. Press Z, or use the button on the binnacle, to look from above or tilted toward the horizon.</p>
     <details class="how"><summary>The keys</summary>
     <dl class="keysref">
       <dt>A D</dt><dd>The helm, to port and to starboard</dd><dt>W S</dt><dd>More sail, less sail</dd><dt>Q E</dt><dd>Fire the port or the starboard broadside; Space fires both</dd><dt>R</dt><dd>Change shot: round, double, chain, grape</dd>
       <dt>B</dt><dd>Board, or stop and search</dd><dt>F</dt><dd>Drop anchor at a port</dd><dt>C</dt><dd>The chart</dd><dt>V</dt><dd>The fleet's muster book</dd><dt>K</dt><dd>The trade ledger</dd><dt>L</dt><dd>Dispatches from your captains</dd><dt>J</dt><dd>The gazette</dd><dt>I</dt><dd>The ship's manifest</dd>
-      <dt>P</dt><dd>Pause to give orders</dd><dt>N</dt><dd>Hand the helm to the helmsman on a set course, or take it back</dd><dt>G H</dt><dd>The fleet's formation and its orders</dd><dt>T</dt><dd>Aim assist</dd><dt>1 to 6</dt><dd>The pace of the game</dd><dt>− =</dt><dd>Zoom, or turn the wheel</dd><dt>Esc</dt><dd>The log book: save and load</dd>
+      <dt>P</dt><dd>Pause to give orders</dd><dt>N</dt><dd>Hand the helm to the helmsman on a set course, or take it back</dd><dt>G H</dt><dd>The fleet's formation and its orders</dd><dt>T</dt><dd>Aim assist</dd><dt>1 to 6</dt><dd>The pace of the game</dd><dt>− =</dt><dd>Zoom, or turn the wheel</dd><dt>Z</dt><dd>With the 3D sea: look from above, or tilted toward the horizon</dd><dt>Esc</dt><dd>The log book: save and load</dd>
     </dl></details></div>
     <ul class="ledger"><li class="sec">Save code</li></ul>
     <label class="note" for="saveCode">Saves live in this browser only. A save code lets you keep a voyage elsewhere or move it to another device: copy it out, or paste one in and load it.</label>
@@ -735,6 +740,9 @@ table.mk td.bt button{min-width:44px;padding:3px 9px;font-size:13px;font-weight:
   </div>
 </div>
 
+<script>
+/*__THREE__*/
+</script>
 <script>
 /*__GAME__*/
 </script>
