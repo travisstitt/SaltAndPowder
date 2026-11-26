@@ -1,4 +1,4 @@
-// The 3D sea and ships (stages 1 and 2): the sea turns on, lines up with the 2D game, tilts, takes clicks through the tilted view, and falls back to 2D without WebGL.
+// The 3D sea, ships and land (stages 1 to 3): the sea turns on, lines up with the 2D game, tilts, takes clicks through the tilted view, and falls back to 2D without WebGL.
 // Run: node tests/view3d.js [--update]
 const { chromium } = require('playwright'); const fs = require('fs'), path = require('path');
 const URL = 'file://' + path.resolve(__dirname, '..', 'index.html') + '#test', BASE = path.join(__dirname, 'baseline'), UPDATE = process.argv.includes('--update');
@@ -53,6 +53,15 @@ const scene = () => { const g = __sp; g.freeze(false); g.seed(11); g.setDiff('no
   r = await ev(() => { const g = __sp; for (let i = 0; i < 28; i++){ const s = g.mk(['frigate', 'brig', 'sloop', 'merchant'][i % 4], ['en', 'fr', 'es'][i % 3], 'patrol', g.p.x + (i % 7 - 3)*120, g.p.y - 420 + Math.floor(i/7)*110, i); s.dest = g.ports[2]; s.home = g.ports[0]; } g.update(.02); return new Promise(res => requestAnimationFrame(() => requestAnimationFrame(() => res({ ships: g.ships3, ms: g.bench3(40), draws: g.draws3 })))); });
   check('3D ships: forty ships in sight cost under 2 ms a frame to place, and stay under 1,200 draw calls', r.ships >= 38 && r.ms < 2 && r.draws < 1200, r);
   await ev(() => { const g = __sp; g.setZoom(1); g.ships.forEach(s => { if (s.owner !== 'player') s.gone = true; }); g.update(.02); });
+  // ---------- stage 3: land
+  r = await ev(() => { const g = __sp, k = g.ports[0], F = g.land3, at = (x, y, c) => F.px[(Math.floor(y/F.cell)*F.HW + Math.floor(x/F.cell))*4 + c]; let hi = 0, coast = 0, n = 0, wet = 0;
+    for (let i = 0; i < 4000; i++){ const x = g.roll()*g.W, y = g.roll()*g.H, h = g.hgt3(x, y); if (g.isLand(x, y)){ hi = Math.max(hi, h); } else { wet = Math.max(wet, h); if (g.isNear(x, y)){ n++; } } }
+    for (const q of g.ports) coast = Math.max(coast, g.hgt3(q.x, q.y)); const b = g.ports.find(q => q.name === 'Boston');
+    return { hi, wet, town: coast, anchor: g.hgt3(k.ox, k.oy), seaward: at(k.ox, k.oy, 1) > 0 && at(k.ox, k.oy, 0) === 0, inland: at(b.x - 600, b.y, 0) > 0 }; });
+  check('3D land: hills rise inland, the sea and every anchorage stay at sea level, and the ground under every town is nearly level', r.hi > 60 && r.wet < .5 && r.anchor === 0 && r.town < 9 && r.seaward && r.inland, r);
+  await ev(() => { const g = __sp, k = g.ports[0]; g.p.x = k.ox - 60; g.p.y = k.oy + 330; g.p.h = -1.2; g.p.speed = 0; g.setZoom(.8); g.setTilt(.98); for (let i = 0; i < 90; i++) g.update(.1); g.p.x = k.ox - 60; g.p.y = k.oy + 330; g.p.h = -1.2; g.p.speed = 0; g.p.sail = 0; g.ships.forEach(s => { if (s.owner !== 'player') s.gone = true; else { s.x = g.p.x - 90; s.y = g.p.y + 30; s.h = -1.2; s.speed = 0; } }); g.update(.001); g.toastQ.length = 0; g.toastTick(60); g.freeze(true); g.setTime(10); g.stillAir(); }); /* shot and smoke from the checks above have cleared, and nothing else is on the sea */ await page.waitForTimeout(1200); await shoot('coast3d-tilted');
+  r = await ev(() => { const g = __sp, k = g.ports[0], a = g.w2s(k.x, k.y), b = g.s2w(a[0], a[1]); g.freeze(false); g.setZoom(1); g.setTilt(0); return Math.hypot(b[0] - k.x, b[1] - k.y); });
+  check('3D land: the coast is where the game says it is: a town on the shore still maps to its own place', r < .5, r);
   check('3D: no page errors', errors.length === 0, errors.slice(0, 4)); await page.close(); await browser.close();
   // ---------- without WebGL the game stays on its 2D drawing
   const b2 = await chromium.launch({ args: ['--disable-3d-apis'] }), p2 = await b2.newPage({ viewport: { width: 1280, height: 760 } }), e2 = []; p2.on('pageerror', e => e2.push(e.message));

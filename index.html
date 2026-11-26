@@ -713,7 +713,7 @@ table.mk td.bt button{min-width:44px;padding:3px 9px;font-size:13px;font-weight:
     <p class="note">Each can be lean, normal or rich. They apply at once and are remembered on this device.</p>
     <div class="dk"><ul class="ledger"><li class="sec">On deck</li></ul>
     <div class="seg" id="menuOpts" role="group" aria-label="Aim, sound, zoom and full screen"></div>
-    <div class="seg" role="group" aria-label="Graphics"><button type="button" id="gfxBtn" aria-pressed="false" title="Draw the sea, sky and ships in 3D. Land and towns are still the 2D drawings at this stage.">Graphics: 2D</button><button type="button" id="ztBtn" aria-pressed="true" title="With the 3D sea: zooming in leans the view toward the horizon">Zoom tilts the view: on</button></div>
+    <div class="seg" role="group" aria-label="Graphics"><button type="button" id="gfxBtn" aria-pressed="false" title="Draw the sea, sky, ships and land in 3D. Towns are still the 2D drawings at this stage.">Graphics: 2D</button><button type="button" id="ztBtn" aria-pressed="true" title="With the 3D sea: zooming in leans the view toward the horizon">Zoom tilts the view: on</button></div>
     <p class="note">The 3D sea is work in progress. Press Z, or use the button on the binnacle, to look from above or tilted toward the horizon.</p>
     <details class="how"><summary>The keys</summary>
     <dl class="keysref">
@@ -4481,31 +4481,38 @@ function init3(){ if (g3) return true; if (g3Failed || !window.THREE) return fal
     for (let c = 0; c < 3; c++){ const o = [lat(8), lat(16), lat(32), lat(64)]; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) nd[(y*N + x)*4 + c] = clamp((o[0](x, y)*.5 + o[1](x, y)*.27 + o[2](x, y)*.15 + o[3](x, y)*.08)*255, 0, 255); }
     for (let i = 3; i < nd.length; i += 4) nd[i] = 255;
     const noise = new T.DataTexture(nd, N, N, T.RGBAFormat); noise.wrapS = noise.wrapT = T.RepeatWrapping; noise.magFilter = T.LinearFilter; noise.minFilter = T.LinearMipmapLinearFilter; noise.generateMipmaps = true; noise.needsUpdate = true;
-    const U = { uT: { value: 0 }, uSun: { value: new T.Vector3(0, 1, 0) }, uSunCol: { value: new T.Vector3(1, 1, 1) }, uZen: { value: new T.Vector3() }, uHor: { value: new T.Vector3() }, uDeep: { value: new T.Vector3() }, uScat: { value: new T.Vector3() },
+    const LF = landField3(T, nd);
+    const U = { uField: { value: LF.tex }, uNoiseH: { value: LF.nh }, uWorld: { value: LF.world }, uLat: { value: new T.Vector3(LAT1, DEG, 0) }, uSeason: { value: 0 }, uIce: { value: 0 }, uOrg: { value: new T.Vector2() }, uE: { value: 1 }, uT: { value: 0 }, uSun: { value: new T.Vector3(0, 1, 0) }, uSunCol: { value: new T.Vector3(1, 1, 1) }, uZen: { value: new T.Vector3() }, uHor: { value: new T.Vector3() }, uDeep: { value: new T.Vector3() }, uScat: { value: new T.Vector3() },
       uW: { value: WAVES3.map(w => new T.Vector4(w.dx, w.dy, w.k, w.om)) }, uAmp: { value: WAVES3.map(() => 0) }, uWd: { value: new T.Vector2(1, 0) }, uCap: { value: 0 }, uPix: { value: .001 }, uD: { value: 1000 }, uGrey: { value: 0 },
       uFlat: { value: flatTex }, uNoise: { value: noise }, uRect: { value: new T.Vector3(0, 0, 1) } };
     const SKY = 'uniform vec3 uSun,uSunCol,uZen,uHor; uniform float uGrey; vec3 sky(vec3 d){ float t=max(d.y,0.); vec3 c=mix(uHor,uZen,pow(t,.5)); float s=max(dot(d,uSun),0.); c+=uSunCol*(1.-uGrey)*(pow(s,700.)*10.+pow(s,22.)*.3+pow(s,4.)*.1); return c; } vec3 tone(vec3 c){ c=1.-exp(-c*1.35); return pow(c,vec3(1./2.2)); }';
     const sea = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI/2), new T.ShaderMaterial({ uniforms: U, depthTest: false, depthWrite: false,
       vertexShader: 'varying vec3 vP; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
-      fragmentShader: 'precision highp float; uniform float uT,uCap,uPix,uD; uniform vec4 uW[12]; uniform float uAmp[12]; uniform vec2 uWd; uniform vec3 uDeep,uScat,uRect; uniform sampler2D uFlat,uNoise; varying vec3 vP;' + SKY + `
+      fragmentShader: 'precision highp float; uniform float uT,uCap,uPix,uD; uniform vec4 uW[12]; uniform float uAmp[12]; uniform vec2 uWd; uniform vec3 uDeep,uScat,uRect,uLat; uniform float uIce; uniform sampler2D uFlat,uNoise,uField; uniform vec2 uWorld; varying vec3 vP;' + SKY + `
         void main(){ vec2 q=vP.xz; vec3 tv=cameraPosition-vP; float dist=length(tv); vec3 v=tv/dist; float px=dist*uPix/max(v.y,.12); vec2 g=vec2(0.); float h=0.;
           for(int i=0;i<12;i++){ float ph=dot(uW[i].xy,q)*uW[i].z-uW[i].w*uT; float a=uAmp[i]*clamp(6.2832/(uW[i].z*px*5.)-.2,0.,1.); h+=a*sin(ph); g+=uW[i].xy*a*uW[i].z*cos(ph); }
           vec3 n1=texture2D(uNoise,q*.0034+uWd*uT*.004).rgb, n2=texture2D(uNoise,q*.0105-uWd.yx*uT*.006+.37).rgb, n3=texture2D(uNoise,q*.031+uWd*uT*.016+.71).rgb;
           float rip=.35+.65*clamp(uCap*1.4+.35,0.,1.); g+=((n1.rg-.5)*.3+(n2.rg-.5)*.4+(n3.rg-.5)*.36)*rip;
           vec3 n=normalize(vec3(-g.x,1.,-g.y)); float fr=.02+.98*pow(1.-max(dot(n,v),0.),5.); vec3 r=reflect(-v,n); r.y=abs(r.y);
           float big=texture2D(uNoise,q*.00042+.2).b; vec3 body=mix(uDeep,uScat,clamp(h*.07+.26+(big-.5)*.22,0.,1.));
+          vec2 fd=texture2D(uField,q/uWorld).rg; float sd=fd.g*1020., wet=step(0.,q.x)*step(q.x,uWorld.x)*step(0.,q.y)*step(q.y,uWorld.y)*step(fd.r,.003), dayl=.45+.55*clamp(uSun.y*2.5+.15,0.,1.);
+          body=mix(body,mix(vec3(.04,.4,.4),vec3(.3,.52,.42),smoothstep(46.,0.,sd)),(1.-smoothstep(0.,300.,sd))*wet*.7);
           float lit=1.-dot(g,normalize(uSun.xz+vec2(.001,.35)))*3.; body*=clamp(lit,.45,1.9)*(.45+.55*clamp(uSun.y*2.5+.15,0.,1.)+.25*uGrey);
           vec3 col=mix(body,sky(r),fr);
           float cap=smoothstep(.62,.9,h*.3+(n2.b-.5)*.9+(n3.b-.5)*.5+uCap*.75)*smoothstep(.08,.3,uCap)*clamp(1.5/px,0.,1.); col=mix(col,vec3(.9,.93,.92)*(.4+.75*max(uSun.y,0.)),cap*.85);
+          vec2 uv=(q-uRect.xy)/uRect.z; float e=0.; if(uv.x>0.&&uv.x<1.&&uv.y>0.&&uv.y<1.) e=smoothstep(0.,.025,min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y)));
+          float surf=smoothstep(40.,6.,sd)*wet*(1.-e)*(.4+.6*sin(sd*.28-uT*1.5+n2.r*9.)); col=mix(col,vec3(.9,.93,.92)*dayl,clamp(surf,0.,1.)*.8);
+          float lat=uLat.x-q.y/uLat.y, ice=uIce*smoothstep(44.,44.8,lat)*wet*smoothstep(.5,.6,n1.b*.5+n2.b*.5+.34*smoothstep(520.,60.,sd)-.12); col=mix(col,vec3(.84,.89,.93)*(.55+.5*max(uSun.y,0.)),ice*.92);
           col=tone(col);
-          vec2 uv=(q-uRect.xy)/uRect.z; if(uv.x>0.&&uv.x<1.&&uv.y>0.&&uv.y<1.){ vec4 f=texture2D(uFlat,vec2(uv.x,1.-uv.y)); float e=smoothstep(0.,.025,min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y))); col=mix(col,f.rgb,f.a*e); }
+          if(e>0.){ vec4 f=texture2D(uFlat,vec2(uv.x,1.-uv.y)); col=mix(col,f.rgb,f.a*e); }
           float hz=1.-exp(-pow(max(0.,dist-uD*1.25)/(uD*2.6),2.)); col=mix(col,tone(sky(normalize(vec3(-v.x,.015,-v.z)))),hz);
           gl_FragColor=vec4(col,1.); }` }));
     const dome = new T.Mesh(new T.SphereGeometry(1, 32, 16), new T.ShaderMaterial({ uniforms: U, side: T.BackSide, depthTest: false, depthWrite: false, vertexShader: 'varying vec3 vD; void main(){ vD=position; gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.); }',
       fragmentShader: 'precision highp float; uniform sampler2D uNoise; uniform float uT; uniform vec2 uWd; varying vec3 vD;' + SKY + ` void main(){ vec3 d=normalize(vD); d.y=max(d.y,0.); vec3 c=sky(d); vec2 p=d.xz/(d.y+.1)*.11+uWd*uT*.0015; float cl=smoothstep(.5-uGrey*.3,.74,texture2D(uNoise,p).r*.6+texture2D(uNoise,p*2.7+.3).g*.4)*smoothstep(0.,.2,d.y);
           c=mix(c,mix(uHor,vec3(1.),.45-uGrey*.25)+uSunCol*.2*max(dot(d,uSun),0.),cl*(.5+.4*uGrey)); gl_FragColor=vec4(tone(c),1.); }` }));
     dome.renderOrder = -2; sea.renderOrder = -1; /* sky, then sea, then everything that stands on it */ dome.frustumCulled = sea.frustumCulled = false; scene.add(dome, sea);
-    g3 = { T, renderer, scene, camera, U, sea, dome, flatC, flatX, flatTex, FLAT, rect: { x: 0, y: 0, s: 1 }, d: 1000, wdir: null, v: new T.Vector3(), fails: 0 };
+    const land = land3Init(T, U, SKY); scene.add(land);
+    g3 = { T, renderer, scene, camera, U, sea, dome, land: LF, landMesh: land, flatC, flatX, flatTex, FLAT, rect: { x: 0, y: 0, s: 1 }, d: 1000, wdir: null, v: new T.Vector3(), fails: 0 };
     el.addEventListener('webglcontextlost', e => { e.preventDefault(); g3Failed = true; setGfx(false); say('The 3D view was lost, so the game has gone back to its 2D drawing.'); });
     ships3Init(); size3(); return true;
   } catch (e){ g3 = null; g3Failed = true; return false; } }
@@ -4513,7 +4520,7 @@ let g3res = 1; /* tests draw the 3D sea coarsely: the test browser has no graphi
 function size3(){ if (!g3) return; g3.renderer.setPixelRatio(dpr*g3res); g3.renderer.setSize(vw, vh, false); g3.camera.aspect = vw/Math.max(1, vh); g3.camera.updateProjectionMatrix(); }
 function setGfx(on, quiet){ gfxWant = !!on; if (gfxWant && deck && !init3()){ gfxWant = false; if (!quiet) say('This browser cannot show the 3D view, so the game keeps its 2D drawing.'); }
   gfx3 = gfxWant && deck && !!g3; $('sea3d').hidden = !gfx3; document.body.classList.toggle('gfx3', gfx3); if (!gfx3){ tilt = 0; } else { size3(); tiltGoal = zoomTilt ? TILT*sm3(1.05, 1.75, zoomMul) : tiltGoal; }
-  const b = $('gfxBtn'); b.textContent = 'Graphics: ' + (gfx3 ? '3D sea and ships (stage 2)' : '2D'); b.setAttribute('aria-pressed', String(gfx3)); if (!quiet) store('gfx', gfxWant ? '3d' : '2d'); tiltSync(); }
+  const b = $('gfxBtn'); b.textContent = 'Graphics: ' + (gfx3 ? '3D sea, ships and land (stage 3)' : '2D'); b.setAttribute('aria-pressed', String(gfx3)); if (!quiet) store('gfx', gfxWant ? '3d' : '2d'); tiltSync(); }
 function setZoomTilt(on, quiet){ zoomTilt = !!on; const b = $('ztBtn'); b.textContent = 'Zoom tilts the view: ' + (zoomTilt ? 'on' : 'off'); b.setAttribute('aria-pressed', String(zoomTilt)); if (!quiet) store('ztilt', zoomTilt ? '1' : '0'); }
 function tiltSync(){ const b = $('tiltBtn'); b.setAttribute('aria-pressed', String(tiltGoal > .05)); b.textContent = tiltGoal > .05 ? 'Tilted' : 'From above'; }
 function toggleTilt(){ if (!gfx3){ say(deck ? 'The tilted view needs the 3D sea. Turn it on in the log book, under On deck.' : 'The tilted view is for wide screens.'); return; } tiltGoal = tiltGoal > .05 ? 0 : TILT; tiltSync(); }
@@ -4540,6 +4547,7 @@ function end3(){ /* back to the screen; then the sea and sky are drawn beneath i
   if (g3.wdir == null) g3.wdir = wind.dir; g3.wdir += angd(wind.dir, g3.wdir)*.02; const ws = clamp(wind.str*windMul()*(weather.hur ? 1 + weather.k : 1), .25, 3.2); U.uWd.value.set(Math.cos(g3.wdir), Math.sin(g3.wdir)); U.uCap.value = clamp((ws - .85)/1.6, 0, 1);
   WAVES3.forEach((w, i) => { const c = Math.max(0, Math.cos(w.a - g3.wdir)); U.uAmp.value[i] = .0115*w.l*c*c*c*(.45 + .55*ws); });
   const c = g3.camera, far = g3.d*300; g3.sea.position.set(c.position.x, 0, c.position.z); g3.sea.scale.set(far, 1, far); g3.dome.position.copy(c.position); g3.dome.scale.setScalar(g3.d*200);
+  U.uOrg.value.set(Math.round(g3.fx/16)*16, Math.round(g3.fz/16)*16); U.uE.value = g3.d*13; U.uSeason.value = seasonNow; U.uIce.value = winter() ? 1 : 0;
   const dkn = 1 - darkness()*.55; g3.sun.position.copy(U.uSun.value).multiplyScalar(1000); g3.sun.color.setRGB(mix3(1, 1, day), mix3(.62, .96, day), mix3(.36, .88, day)); g3.sun.intensity = up*(1 - .7*wk)*.62*dkn; g3.hemi.intensity = (.34 + .16*day + .14*wk)*dkn; g3.hemi.color.setRGB(mix3(.75, .78, day), mix3(.62, .86, day), mix3(.6, .95, day));
   S3.pts.n = S3.glow.n = 0; sync3(g3.rect.x, g3.rect.y, g3.rect.x + g3.rect.s, g3.rect.y + g3.rect.s); fx3();
   for (const P of [S3.pts, S3.glow]){ const G = P.o.geometry; G.attributes.position.needsUpdate = G.attributes.aSize.needsUpdate = G.attributes.aCol.needsUpdate = true; G.setDrawRange(0, P.n); P.o.material.uniforms.uPS.value = vh*dpr*g3res/(2*Math.tan(FOV3*Math.PI/360)); }
@@ -4708,6 +4716,46 @@ function tags3(){ /* name tags and bars, upright on the screen above each ship *
     cx.strokeText(label, x, y - 5); cx.fillStyle = s.t.tag; cx.fillText(label, x, y - 5);
     if (s.hull < s.maxHull || s.sails < 100){ const bx = x - w/2; cx.fillStyle = 'rgba(0,0,0,.55)'; cx.fillRect(bx - 1, y - 1, w + 2, 11); cx.fillStyle = mine || s.hull/s.maxHull > th ? '#6c9a55' : '#ffffff'; cx.fillRect(bx, y, w*clamp(s.hull/s.maxHull, 0, 1), 5);
       if (!mine){ cx.fillStyle = '#ffffff'; cx.fillRect(bx + w*th - .75, y - 2, 1.5, 8); } cx.fillStyle = C.bone; cx.fillRect(bx, y + 6, w*s.sails/100, 3); } } }
+/* ---------- The 3D layer, stage 3: land ----------
+   The coast is the game's own: nothing here moves it. Height is raised behind it from how far inland a place lies, with
+   broad hills from noise, and laid flat again round every town. The painted land of the 2D game is draped over the
+   hills near the ship; far off, the land is coloured by its latitude, height and the season. */
+function landField3(T, nd){ /* how far each place lies from the coast, landward and seaward, from the game's land mask */
+  const n = MW*MH, pass = inside => { const d = new Float32Array(n); for (let i = 0; i < n; i++) d[i] = (landM[i] ? 1 : 0) === inside ? 1e6 : 0;
+    for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++){ const i = y*MW + x; let v = d[i]; if (!v) continue; if (x > 0) v = Math.min(v, d[i - 1] + 1); if (y > 0){ v = Math.min(v, d[i - MW] + 1); if (x > 0) v = Math.min(v, d[i - MW - 1] + 1.414); if (x < MW - 1) v = Math.min(v, d[i - MW + 1] + 1.414); } d[i] = v; }
+    for (let y = MH - 1; y >= 0; y--) for (let x = MW - 1; x >= 0; x--){ const i = y*MW + x; let v = d[i]; if (!v) continue; if (x < MW - 1) v = Math.min(v, d[i + 1] + 1); if (y < MH - 1){ v = Math.min(v, d[i + MW] + 1); if (x < MW - 1) v = Math.min(v, d[i + MW + 1] + 1.414); if (x > 0) v = Math.min(v, d[i + MW - 1] + 1.414); } d[i] = v; }
+    return d; };
+  const HW = MW >> 1, HH = MH >> 1, half = d => { const o = new Float32Array(HW*HH); for (let y = 0; y < HH; y++) for (let x = 0; x < HW; x++){ const i = y*2*MW + x*2; o[y*HW + x] = (d[i] + d[i + 1] + d[i + MW] + d[i + MW + 1])*.25*RES; } return o; };
+  const inl = half(pass(1)), sea = half(pass(0)), cell = RES*2;
+  for (const q of ports){ const r0 = 60 + q.spec.sz*32, r1 = r0 + 150, x0 = Math.max(0, Math.floor((q.x - r1)/cell)), x1 = Math.min(HW - 1, Math.ceil((q.x + r1)/cell)), y0 = Math.max(0, Math.floor((q.y - r1)/cell)), y1 = Math.min(HH - 1, Math.ceil((q.y + r1)/cell));
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++){ const d = Math.hypot((x + .5)*cell - q.x, (y + .5)*cell - q.y); if (d < r1) inl[y*HW + x] *= sm3(r0, r1, d); } } /* level ground under every town */
+  const px = new Uint8Array(HW*HH*4); for (let i = 0; i < HW*HH; i++){ px[i*4] = clamp(Math.round(inl[i]/2040*255), 0, 255); px[i*4 + 1] = clamp(Math.round(sea[i]/1020*255), 0, 255); px[i*4 + 3] = 255; }
+  const tex = new T.DataTexture(px, HW, HH, T.RGBAFormat); tex.magFilter = tex.minFilter = T.LinearFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
+  const nh = new T.DataTexture(nd, 256, 256, T.RGBAFormat); nh.wrapS = nh.wrapT = T.RepeatWrapping; nh.magFilter = nh.minFilter = T.LinearFilter; nh.generateMipmaps = false; nh.needsUpdate = true;
+  return { tex, nh, px, nd, HW, HH, cell, world: new T.Vector2(HW*cell, HH*cell) }; }
+const LANDGL = `uniform sampler2D uField,uNoiseH; uniform vec2 uWorld;
+  vec2 fieldAt(vec2 p){ return texture2D(uField,p/uWorld).rg; }
+  float hgt(vec2 p){ float d=fieldAt(p).r*2040.; if(d<=0.) return 0.; float n1=texture2D(uNoiseH,p*.0006).g, n2=texture2D(uNoiseH,p*.0023+.31).r, n3=texture2D(uNoiseH,p*.009+.77).b;
+    return smoothstep(34.,300.,d)*(26.+190.*n1*n1+60.*n2)+smoothstep(20.,120.,d)*(4.+20.*n3); }`;
+function hgt3(x, y){ /* the same height, worked out in the script, for whatever must stand on the land */ const F = g3.land, bil = (a, w, h, u, v, c, wrap) => { u -= .5; v -= .5; const xi = Math.floor(u), yi = Math.floor(v), fx = u - xi, fy = v - yi, g = (i, j) => { if (wrap){ i = (i % w + w) % w; j = (j % h + h) % h; } else { i = clamp(i, 0, w - 1); j = clamp(j, 0, h - 1); } return a[(j*w + i)*4 + c]/255; };
+    return g(xi, yi)*(1 - fx)*(1 - fy) + g(xi + 1, yi)*fx*(1 - fy) + g(xi, yi + 1)*(1 - fx)*fy + g(xi + 1, yi + 1)*fx*fy; };
+  const d = bil(F.px, F.HW, F.HH, x/F.cell, y/F.cell, 0)*2040; if (d <= 0) return 0; const N = (f, o, c) => bil(F.nd, 256, 256, (x*f + o)*256, (y*f + o)*256, c, true), n1 = N(.0006, 0, 1), n2 = N(.0023, .31, 0), n3 = N(.009, .77, 2);
+  return sm3(34, 300, d)*(26 + 190*n1*n1 + 60*n2) + sm3(20, 120, d)*(4 + 20*n3); }
+function land3Init(T, U, SKY){ const N = 200, geo = new T.PlaneGeometry(2, 2, N, N); geo.rotateX(-Math.PI/2);
+  const m = new T.Mesh(geo, new T.ShaderMaterial({ uniforms: U,
+    vertexShader: LANDGL + ' uniform vec2 uOrg; uniform float uE; varying vec3 vP; void main(){ vec2 t=position.xz; vec2 q=uOrg+uE*(.07*t+.93*t*t*t); float h=hgt(q); vP=vec3(q.x,h,q.y); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }',
+    fragmentShader: 'precision highp float; uniform vec3 uRect,uLat; uniform float uD,uSeason; uniform sampler2D uFlat; varying vec3 vP;' + SKY + LANDGL + `
+      void main(){ vec2 q=vP.xz; vec2 f=fieldAt(q); float d=f.r*2040.; vec2 uv=(q-uRect.xy)/uRect.z; float e=0.; vec4 fl=vec4(0.);
+        if(uv.x>0.&&uv.x<1.&&uv.y>0.&&uv.y<1.){ e=smoothstep(0.,.03,min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y))); fl=texture2D(uFlat,vec2(uv.x,1.-uv.y)); }
+        if(f.r<.003||(e>.5&&fl.a<.5&&d<44.)) discard; /* the field says where land is; close to the shore the painted coast has the last word */
+        float ep=14.; vec3 n=normalize(vec3(hgt(q-vec2(ep,0.))-hgt(q+vec2(ep,0.)),2.*ep,hgt(q-vec2(0.,ep))-hgt(q+vec2(0.,ep))));
+        float lat=uLat.x-q.y/uLat.y; vec3 veg=mix(vec3(.31,.48,.27),vec3(.18,.31,.22),smoothstep(30.,42.,lat)); if(uSeason>.5&&uSeason<1.5) veg=mix(veg,vec3(.55,.36,.16),smoothstep(37.,43.,lat)*.5);
+        vec3 pr=mix(vec3(.87,.81,.63),veg,smoothstep(28.,75.,d)); pr=mix(pr,vec3(.43,.45,.36),smoothstep(120.,260.,vP.y)); if(uSeason>1.5) pr=mix(pr,vec3(.9,.92,.94),smoothstep(39.,43.,lat)*.75);
+        vec3 col=mix(pr,fl.rgb,e*fl.a); float steep=smoothstep(.8,.55,n.y); col=mix(col,vec3(.5,.47,.41),steep*.55);
+        float lit=(.42+.75*max(dot(n,uSun),0.))/(.42+.75*max(uSun.y,.15)); col*=clamp(mix(1.,lit,.92),.42,1.45);
+        float dist=length(cameraPosition-vP); vec3 v=(cameraPosition-vP)/dist; float hz=1.-exp(-pow(max(0.,dist-uD*1.25)/(uD*2.6),2.)); col=mix(col,tone(sky(normalize(vec3(-v.x,.015,-v.z)))),hz);
+        gl_FragColor=vec4(col,1.); }` }));
+  m.frustumCulled = false; m.renderOrder = -.5; return m; }
 let frozen = false; /* tests stop the clock to compare pictures */
 function frame(t){ toastTick(Math.min(.1, (t - last)/1000 || 0)); const dt = Math.min(.05, (t - last)/1000 || 0)*PACES[paceIdx][0];
   last = t; const held2 = chartOpen || menuOpen || paused || frozen; try { if (!held2){ const n = Math.ceil(PACES[paceIdx][0]);
@@ -4738,7 +4786,7 @@ if (location.hash === '#test') window.__sp = { update, ashore, openPort, closePo
   tradeSail, pickOnChart, pickClick, startTrade, tradePlan, tradeCall, get chartPick(){ return chartPick; }, get chartGeo(){ return chartGeo; },
   say, dock, think, assign, fleetSignal, dispatch, admits, repairCost, payRepairs, taskOut, get dispatches(){ return dispatches;
     }, get dispNew(){ return dispNew; }, MAXSQ, toastTick, get toastQ(){ return toastQ; },
-  setGfx, get gfx3(){ return gfx3; }, get ships3(){ return S3.n; }, get views3(){ return S3.views; }, get cls3(){ return S3.cls; }, stillAir(){ drift.x = drift.y = 0; clouds.forEach((c, i) => { c.x = i*977 % 3200; c.y = i*613 % 3200; c.s = 700 + i*55; }); }, bench3(n){ const R = g3.rect, t = performance.now(); for (let i = 0; i < n; i++){ S3.pts.n = S3.glow.n = 0; sync3(R.x, R.y, R.x + R.s, R.y + R.s); fx3(); } return (performance.now() - t)/n; }, get draws3(){ return g3.renderer.info.render.calls; }, set3dRes(v){ g3res = v; size3(); }, setTilt(v){ tilt = tiltGoal = v; tiltSync(); }, get tilt(){ return tilt; }, get tiltGoal(){ return tiltGoal; }, toggleTilt, s2w, w2s, setZoom, get g3rect(){ return g3 && g3.rect; },
+  setGfx, get gfx3(){ return gfx3; }, get ships3(){ return S3.n; }, get views3(){ return S3.views; }, get cls3(){ return S3.cls; }, hgt3, get land3(){ return g3 && g3.land; }, stillAir(){ drift.x = drift.y = 0; clouds.forEach((c, i) => { c.x = i*977 % 3200; c.y = i*613 % 3200; c.s = 700 + i*55; }); }, bench3(n){ const R = g3.rect, t = performance.now(); for (let i = 0; i < n; i++){ S3.pts.n = S3.glow.n = 0; sync3(R.x, R.y, R.x + R.s, R.y + R.s); fx3(); } return (performance.now() - t)/n; }, get draws3(){ return g3.renderer.info.render.calls; }, set3dRes(v){ g3res = v; size3(); }, setTilt(v){ tilt = tiltGoal = v; tiltSync(); }, get tilt(){ return tilt; }, get tiltGoal(){ return tiltGoal; }, toggleTilt, s2w, w2s, setZoom, get g3rect(){ return g3 && g3.rect; },
   whereIs, get chartMark(){ return chartMark; }, setPace, get pace(){ return paceIdx; }, PACES, earn, makeShip,
   navyStop, shoreAction, spawnRival, rivalTick, RIVALS, get rivals(){ return rivals;
     }, get morale(){ return morale; }, set morale(v){ morale = v; }, get officers(){ return officers;
