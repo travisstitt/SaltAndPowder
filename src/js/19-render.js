@@ -161,7 +161,7 @@ function render(dt){
   cx.globalAlpha = 1;
   cx.restore();
   if (on3) end3();
-  const leaning = on3 && tilt > .02; /* what is drawn straight onto the screen in world places only fits the view from above */
+  const leaning = on3 && (tilt > .02 || g3.port); /* what is drawn straight onto the screen in world places only fits the view from above */
 
   if (!reduced){ cx.strokeStyle = 'rgba(239,246,246,.08)'; cx.lineWidth = 1;
     for (const s of streaks){ s.x += wc*dt*260*wind.str*s.s/vw; s.y += wn*dt*260*wind.str*s.s/vh;
@@ -224,7 +224,7 @@ function render(dt){
       cx.beginPath(); cx.moveTo(-12, 0); cx.lineTo(12, 0); cx.moveTo(0, -12); cx.lineTo(0, 12); cx.stroke(); });
     if (mt && mt.s !== tracked) badge(mt.x, mt.y, '#7fe0d0', mt.name, () => { cx.fillStyle = '#7fe0d0'; cx.fillRect(-6, -8, 12, 16); cx.fillStyle = '#08191e'; cx.fillRect(-3.5, -4, 7, 1.6); cx.fillRect(-3.5, -.5, 7, 1.6); cx.fillRect(-3.5, 3, 5, 1.6); });
   }
-  drawCompass(); drawChart();
+  drawCompass(); if (!(on3 && state === 'port')) drawChart();
   if (chartOpen) drawBigChart();
 }
 function drawCompass(){ if (deck) return; /* on the quarterdeck the binnacle is an instrument of its own */

@@ -53,7 +53,7 @@ let g3res = 1; /* tests draw the 3D sea coarsely: the test browser has no graphi
 function size3(){ if (!g3) return; g3.renderer.setPixelRatio(dpr*g3res); g3.renderer.setSize(vw, vh, false); g3.camera.aspect = vw/Math.max(1, vh); g3.camera.updateProjectionMatrix(); }
 function setGfx(on, quiet){ gfxWant = !!on; if (gfxWant && deck && !init3()){ gfxWant = false; if (!quiet) say('This browser cannot show the 3D view, so the game keeps its 2D drawing.'); }
   gfx3 = gfxWant && deck && !!g3; $('sea3d').hidden = !gfx3; document.body.classList.toggle('gfx3', gfx3); if (!gfx3){ tilt = 0; } else { size3(); tiltGoal = zoomTilt ? TILT*sm3(1.05, 1.75, zoomMul) : tiltGoal; }
-  const b = $('gfxBtn'); b.textContent = 'Graphics: ' + (gfx3 ? '3D sea, ships and land (stage 3)' : '2D'); b.setAttribute('aria-pressed', String(gfx3)); if (!quiet) store('gfx', gfxWant ? '3d' : '2d'); tiltSync(); }
+  const b = $('gfxBtn'); b.textContent = 'Graphics: ' + (gfx3 ? '3D (stage 4 of 5)' : '2D'); b.setAttribute('aria-pressed', String(gfx3)); if (!quiet) store('gfx', gfxWant ? '3d' : '2d'); tiltSync(); if (state === 'port' && curPort && !$('port').hidden) renderPort(); }
 function setZoomTilt(on, quiet){ zoomTilt = !!on; const b = $('ztBtn'); b.textContent = 'Zoom tilts the view: ' + (zoomTilt ? 'on' : 'off'); b.setAttribute('aria-pressed', String(zoomTilt)); if (!quiet) store('ztilt', zoomTilt ? '1' : '0'); }
 function tiltSync(){ const b = $('tiltBtn'); b.setAttribute('aria-pressed', String(tiltGoal > .05)); b.textContent = tiltGoal > .05 ? 'Tilted' : 'From above'; }
 function toggleTilt(){ if (!gfx3){ say(deck ? 'The tilted view needs the 3D sea. Turn it on in the log book, under On deck.' : 'The tilted view is for wide screens.'); return; } tiltGoal = tiltGoal > .05 ? 0 : TILT; tiltSync(); }
@@ -61,14 +61,14 @@ function toggleTilt(){ if (!gfx3){ say(deck ? 'The tilted view needs the 3D sea.
 function cam3(camX, camY){ const c = g3.camera, d = (vh/scale)/(2*Math.tan(FOV3*Math.PI/360)), st = Math.sin(tilt), ct = Math.cos(tilt), fz = camY - d*st*.05; g3.d = d; g3.fx = camX; g3.fz = fz;
   c.position.set(camX, d*ct, fz + d*st); c.up.set(0, st, -ct); c.lookAt(camX, 0, fz); c.near = d*.02; c.far = d*400; c.updateProjectionMatrix(); c.updateMatrixWorld(true); }
 function s2w(sx, sy, cap){ /* a point on the screen, to the place on the sea beneath it */
-  if (!gfx3 || !g3 || tilt < .002) return [(sx - vw/2)/scale + camNow.x, (sy - vh/2)/scale + camNow.y];
+  if (!gfx3 || !g3 || tilt < .002 && !g3.port) return [(sx - vw/2)/scale + camNow.x, (sy - vh/2)/scale + camNow.y];
   const c = g3.camera, v = g3.v.set(sx/vw*2 - 1, 1 - sy/vh*2, .5).unproject(c).sub(c.position).normalize(), far = (cap || 6)*g3.d; let t = v.y < -1e-4 ? -c.position.y/v.y : far; if (t > far) t = far;
   return [c.position.x + v.x*t, c.position.z + v.z*t]; }
-function w2s(x, y){ if (!gfx3 || !g3 || tilt < .002) return [(x - camNow.x)*scale + vw/2, (y - camNow.y)*scale + vh/2, true];
+function w2s(x, y){ if (!gfx3 || !g3 || tilt < .002 && !g3.port) return [(x - camNow.x)*scale + vw/2, (y - camNow.y)*scale + vh/2, true];
   const v = g3.v.set(x, 0, y).project(g3.camera); return [(v.x + 1)/2*vw, (1 - v.y)/2*vh, v.z < 1 && v.z > -1]; }
 function begin3(camX, camY){ /* aim the camera, find the patch of sea in view, and turn the 2D drawing onto the flat sheet that covers it */
   const now = performance.now(), rdt = Math.min(.1, (now - realLast)/1000 || 0); realLast = now; tilt += (tiltGoal - tilt)*Math.min(1, rdt*4.5); if (Math.abs(tiltGoal - tilt) < .001) tilt = tiltGoal;
-  cam3(camX, camY); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const p2 of [[0, 0], [vw, 0], [0, vh], [vw, vh], [vw/2, 0]]){ const w = s2w(p2[0], p2[1], 3.3); x0 = Math.min(x0, w[0]); x1 = Math.max(x1, w[0]); y0 = Math.min(y0, w[1]); y1 = Math.max(y1, w[1]); }
+  if (state === 'port' && curPort) camPort3(curPort); else { if (g3.port){ g3.port = false; g3.camera.clearViewOffset(); g3.camera.aspect = vw/Math.max(1, vh); } cam3(camX, camY); } let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const p2 of [[0, 0], [vw, 0], [0, vh], [vw, vh], [vw/2, 0]]){ const w = s2w(p2[0], p2[1], 3.3); x0 = Math.min(x0, w[0]); x1 = Math.max(x1, w[0]); y0 = Math.min(y0, w[1]); y1 = Math.max(y1, w[1]); }
   const s = Math.min(Math.max(x1 - x0, y1 - y0)*1.03, Math.max(vw, vh)/scale*4), R = g3.rect; R.s = s; R.x = (x0 + x1)/2 - s/2; R.y = y1 + s*.015 - s; /* a square, its southern edge just below the foot of the screen */
   mainCx = cx; cx = g3.flatX; cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, g3.FLAT, g3.FLAT); return g3.FLAT/s; }
 function end3(){ /* back to the screen; then the sea and sky are drawn beneath it */
@@ -82,8 +82,8 @@ function end3(){ /* back to the screen; then the sea and sky are drawn beneath i
   const c = g3.camera, far = g3.d*300; g3.sea.position.set(c.position.x, 0, c.position.z); g3.sea.scale.set(far, 1, far); g3.dome.position.copy(c.position); g3.dome.scale.setScalar(g3.d*200);
   U.uOrg.value.set(Math.round(g3.fx/16)*16, Math.round(g3.fz/16)*16); U.uE.value = g3.d*13; U.uSeason.value = seasonNow; U.uIce.value = winter() ? 1 : 0;
   const dkn = 1 - darkness()*.55; g3.sun.position.copy(U.uSun.value).multiplyScalar(1000); g3.sun.color.setRGB(mix3(1, 1, day), mix3(.62, .96, day), mix3(.36, .88, day)); g3.sun.intensity = up*(1 - .7*wk)*.62*dkn; g3.hemi.intensity = (.34 + .16*day + .14*wk)*dkn; g3.hemi.color.setRGB(mix3(.75, .78, day), mix3(.62, .86, day), mix3(.6, .95, day));
-  S3.pts.n = S3.glow.n = 0; sync3(g3.rect.x, g3.rect.y, g3.rect.x + g3.rect.s, g3.rect.y + g3.rect.s); fx3();
+  S3.pts.n = S3.glow.n = 0; sync3(g3.rect.x, g3.rect.y, g3.rect.x + g3.rect.s, g3.rect.y + g3.rect.s); towns3(); fx3();
   for (const P of [S3.pts, S3.glow]){ const G = P.o.geometry; G.attributes.position.needsUpdate = G.attributes.aSize.needsUpdate = G.attributes.aCol.needsUpdate = true; G.setDrawRange(0, P.n); P.o.material.uniforms.uPS.value = vh*dpr*g3res/(2*Math.tan(FOV3*Math.PI/360)); }
-  if (!chartOpen) g3.renderer.render(g3.scene, c); tags3(); }
+  if (!chartOpen) g3.renderer.render(g3.scene, c); portTags3(); tags3(); if (state === 'port' && curPort && ashore3) plaques3(); }
 const mix3 = (a, b, t) => a + (b - a)*t;
 $('gfxBtn').addEventListener('click', e => { setGfx(!gfx3); e.currentTarget.blur(); }); $('ztBtn').addEventListener('click', e => { setZoomTilt(!zoomTilt); e.currentTarget.blur(); }); $('tiltBtn').addEventListener('click', e => { toggleTilt(); e.currentTarget.blur(); });

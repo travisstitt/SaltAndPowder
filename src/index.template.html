@@ -491,6 +491,12 @@ table.mk td.up{color:#8c2a1c}table.mk td.dn{color:#1f6b3a}
 table.mk td.bk{color:#5a4024;font-size:13.5px}
 table.mk td.bt{white-space:nowrap;text-align:right;padding-inline:4px}
 table.mk td.bt button{min-width:44px;padding:3px 9px;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+/* ashore with the 3D view: the town itself is the picture behind the papers */
+body.ashore3 #hud{visibility:hidden}
+body.ashore3 #port{background:transparent}
+body.ashore3 #port>.card{background:linear-gradient(180deg,rgba(8,34,43,.42) 0,rgba(8,34,43,0) 90px,rgba(8,34,43,0) calc(var(--ptop) - 50px),rgba(8,34,43,.94) calc(var(--ptop) + 70px))}
+body.ashore3 #townCanvas{visibility:hidden}
+body.ashore3 #townWrap::after{display:none}
 </style>
 
 </head>
@@ -707,7 +713,7 @@ table.mk td.bt button{min-width:44px;padding:3px 9px;font-size:13px;font-weight:
     <p class="note">Each can be lean, normal or rich. They apply at once and are remembered on this device.</p>
     <div class="dk"><ul class="ledger"><li class="sec">On deck</li></ul>
     <div class="seg" id="menuOpts" role="group" aria-label="Aim, sound, zoom and full screen"></div>
-    <div class="seg" role="group" aria-label="Graphics"><button type="button" id="gfxBtn" aria-pressed="false" title="Draw the sea, sky, ships and land in 3D. Towns are still the 2D drawings at this stage.">Graphics: 2D</button><button type="button" id="ztBtn" aria-pressed="true" title="With the 3D sea: zooming in leans the view toward the horizon">Zoom tilts the view: on</button></div>
+    <div class="seg" role="group" aria-label="Graphics"><button type="button" id="gfxBtn" aria-pressed="false" title="Draw the sea, sky, ships, land and towns in 3D.">Graphics: 2D</button><button type="button" id="ztBtn" aria-pressed="true" title="With the 3D sea: zooming in leans the view toward the horizon">Zoom tilts the view: on</button></div>
     <p class="note">The 3D sea is work in progress. Press Z, or use the button on the binnacle, to look from above or tilted toward the horizon.</p>
     <details class="how"><summary>The keys</summary>
     <dl class="keysref">

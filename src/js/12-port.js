@@ -66,7 +66,7 @@ function renderPort(focusId){
   document.querySelectorAll('#townTabs [data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === portTab)));
   paintTown();
   document.querySelectorAll('#townTabs [data-tab]').forEach(b => { const s = deck && townArt ? townArt.spots.find(v => v.id === b.dataset.tab) : null; if (!b._t) b._t = b.textContent;
-    b.textContent = s ? s.name : b._t; b.style.left = s ? ((s.x + s.w/2)/TW*100).toFixed(2) + '%' : ''; b.style.top = s ? 'min(' + ((s.y + s.h*.7)/TH*100).toFixed(2) + '%, calc(var(--ptop) - 26px))' : ''; }); /* each building carries its own plaque */
+    b.textContent = s ? s.name : b._t; if (gfx3 && deck) return; b.style.left = s ? ((s.x + s.w/2)/TW*100).toFixed(2) + '%' : ''; b.style.top = s ? 'min(' + ((s.y + s.h*.7)/TH*100).toFixed(2) + '%, calc(var(--ptop) - 26px))' : ''; }); /* each building carries its own plaque */
   if (deck) renderQuay();
   const ul = $('ledger'); ul.textContent = '';
   const R = (name, desc, amt, btns) => uiRow(ul, name, desc, amt, btns, renderPort), T = (cls, t) => ledgerText(ul, cls, t);

@@ -242,7 +242,7 @@ function hud(){ tutTick();
   const d = $('dock'), show = state === 'play' && !!nearPort && !chartOpen;
   if (d.hidden === show) d.hidden = !show;
   if (show) setT(d, deck ? 'F · drop anchor at ' + nearPort.name : 'Drop anchor at ' + nearPort.name + (coarse ? '' : ' · F'));
-  if (deck) deckHud(); cabinSync();
+  if (deck) deckHud(); cabinSync(); { const a3 = gfx3 && state === 'port' && !chartOpen; if (a3 !== ashore3){ ashore3 = a3; document.body.classList.toggle('ashore3', a3); } }
 }
 /* ---------- The quarterdeck: instruments at the edges of the sea ---------- */
 let dk = null, sightOnly = false, warKey = '', placed = false;

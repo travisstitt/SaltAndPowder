@@ -1,6 +1,6 @@
 function paintTown(){
   if (state !== 'port' || !curPort) return; const cvs = $('townCanvas'), g = cvs.getContext('2d');
-  if (!townArt || townArt.key !== curPort.name + curPort.nk) townArt = townPaint(curPort);
+  if (!townArt || townArt.key !== curPort.name + curPort.nk) townArt = townPaint(curPort); if (gfx3) return; /* ashore in 3D the town itself is the picture */
   const A = townArt, N = curPort.nation; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(A.canvas, 0, 0);
   const sw = Math.sin(time*1.1); g.lineJoin = 'round'; g.beginPath(); for (let x = -20; x <= TW + 20; x += 16) x === -20 ? g.moveTo(x, A.coast(x)) : g.lineTo(x, A.coast(x));
     // surf, breathing as it does at sea

@@ -497,6 +497,12 @@ table.mk td.up{color:#8c2a1c}table.mk td.dn{color:#1f6b3a}
 table.mk td.bk{color:#5a4024;font-size:13.5px}
 table.mk td.bt{white-space:nowrap;text-align:right;padding-inline:4px}
 table.mk td.bt button{min-width:44px;padding:3px 9px;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+/* ashore with the 3D view: the town itself is the picture behind the papers */
+body.ashore3 #hud{visibility:hidden}
+body.ashore3 #port{background:transparent}
+body.ashore3 #port>.card{background:linear-gradient(180deg,rgba(8,34,43,.42) 0,rgba(8,34,43,0) 90px,rgba(8,34,43,0) calc(var(--ptop) - 50px),rgba(8,34,43,.94) calc(var(--ptop) + 70px))}
+body.ashore3 #townCanvas{visibility:hidden}
+body.ashore3 #townWrap::after{display:none}
 </style>
 
 </head>
@@ -713,7 +719,7 @@ table.mk td.bt button{min-width:44px;padding:3px 9px;font-size:13px;font-weight:
     <p class="note">Each can be lean, normal or rich. They apply at once and are remembered on this device.</p>
     <div class="dk"><ul class="ledger"><li class="sec">On deck</li></ul>
     <div class="seg" id="menuOpts" role="group" aria-label="Aim, sound, zoom and full screen"></div>
-    <div class="seg" role="group" aria-label="Graphics"><button type="button" id="gfxBtn" aria-pressed="false" title="Draw the sea, sky, ships and land in 3D. Towns are still the 2D drawings at this stage.">Graphics: 2D</button><button type="button" id="ztBtn" aria-pressed="true" title="With the 3D sea: zooming in leans the view toward the horizon">Zoom tilts the view: on</button></div>
+    <div class="seg" role="group" aria-label="Graphics"><button type="button" id="gfxBtn" aria-pressed="false" title="Draw the sea, sky, ships, land and towns in 3D.">Graphics: 2D</button><button type="button" id="ztBtn" aria-pressed="true" title="With the 3D sea: zooming in leans the view toward the horizon">Zoom tilts the view: on</button></div>
     <p class="note">The 3D sea is work in progress. Press Z, or use the button on the binnacle, to look from above or tilted toward the horizon.</p>
     <details class="how"><summary>The keys</summary>
     <dl class="keysref">
@@ -2451,7 +2457,7 @@ function renderPort(focusId){
   document.querySelectorAll('#townTabs [data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === portTab)));
   paintTown();
   document.querySelectorAll('#townTabs [data-tab]').forEach(b => { const s = deck && townArt ? townArt.spots.find(v => v.id === b.dataset.tab) : null; if (!b._t) b._t = b.textContent;
-    b.textContent = s ? s.name : b._t; b.style.left = s ? ((s.x + s.w/2)/TW*100).toFixed(2) + '%' : ''; b.style.top = s ? 'min(' + ((s.y + s.h*.7)/TH*100).toFixed(2) + '%, calc(var(--ptop) - 26px))' : ''; }); /* each building carries its own plaque */
+    b.textContent = s ? s.name : b._t; if (gfx3 && deck) return; b.style.left = s ? ((s.x + s.w/2)/TW*100).toFixed(2) + '%' : ''; b.style.top = s ? 'min(' + ((s.y + s.h*.7)/TH*100).toFixed(2) + '%, calc(var(--ptop) - 26px))' : ''; }); /* each building carries its own plaque */
   if (deck) renderQuay();
   const ul = $('ledger'); ul.textContent = '';
   const R = (name, desc, amt, btns) => uiRow(ul, name, desc, amt, btns, renderPort), T = (cls, t) => ledgerText(ul, cls, t);
@@ -2794,7 +2800,7 @@ function townPaint(q){
 }
 function paintTown(){
   if (state !== 'port' || !curPort) return; const cvs = $('townCanvas'), g = cvs.getContext('2d');
-  if (!townArt || townArt.key !== curPort.name + curPort.nk) townArt = townPaint(curPort);
+  if (!townArt || townArt.key !== curPort.name + curPort.nk) townArt = townPaint(curPort); if (gfx3) return; /* ashore in 3D the town itself is the picture */
   const A = townArt, N = curPort.nation; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(A.canvas, 0, 0);
   const sw = Math.sin(time*1.1); g.lineJoin = 'round'; g.beginPath(); for (let x = -20; x <= TW + 20; x += 16) x === -20 ? g.moveTo(x, A.coast(x)) : g.lineTo(x, A.coast(x));
     // surf, breathing as it does at sea
@@ -3571,6 +3577,7 @@ function drawPort0(q){
   q.forts.forEach(f => drawFort(q, f));
   if (state === 'play' && Math.hypot(q.x-p.x, q.y-p.y) < 560){ cx.setLineDash([6, 8]); cx.strokeStyle = 'rgba(214,165,78,.5)'; cx.lineWidth = 1.5;
     circle(cx, q.x, q.y, 170); cx.stroke(); cx.setLineDash([]); }
+  if (mainCx) return; /* with the 3D view the town's name stands upright on the screen instead */
   const lb = P(-(q.depth + 46), 0); cx.textAlign = 'center'; cx.lineWidth = 4; cx.strokeStyle = 'rgba(8,25,30,.85)';
   cx.font = '22px "IM Fell English SC", Georgia, serif'; cx.strokeText(q.name, lb[0], lb[1]); cx.fillStyle = C.bone; cx.fillText(q.name, lb[0], lb[1]);
   cx.font = '700 11px "Alegreya Sans", sans-serif'; cx.lineWidth = 3; const sub = q.nation.adj.toUpperCase() + (hostile(q.nk) ? ' · CLOSED TO YOU' : '');
@@ -3973,7 +3980,7 @@ function render(dt){
   cx.globalAlpha = 1;
   cx.restore();
   if (on3) end3();
-  const leaning = on3 && tilt > .02; /* what is drawn straight onto the screen in world places only fits the view from above */
+  const leaning = on3 && (tilt > .02 || g3.port); /* what is drawn straight onto the screen in world places only fits the view from above */
 
   if (!reduced){ cx.strokeStyle = 'rgba(239,246,246,.08)'; cx.lineWidth = 1;
     for (const s of streaks){ s.x += wc*dt*260*wind.str*s.s/vw; s.y += wn*dt*260*wind.str*s.s/vh;
@@ -4036,7 +4043,7 @@ function render(dt){
       cx.beginPath(); cx.moveTo(-12, 0); cx.lineTo(12, 0); cx.moveTo(0, -12); cx.lineTo(0, 12); cx.stroke(); });
     if (mt && mt.s !== tracked) badge(mt.x, mt.y, '#7fe0d0', mt.name, () => { cx.fillStyle = '#7fe0d0'; cx.fillRect(-6, -8, 12, 16); cx.fillStyle = '#08191e'; cx.fillRect(-3.5, -4, 7, 1.6); cx.fillRect(-3.5, -.5, 7, 1.6); cx.fillRect(-3.5, 3, 5, 1.6); });
   }
-  drawCompass(); drawChart();
+  drawCompass(); if (!(on3 && state === 'port')) drawChart();
   if (chartOpen) drawBigChart();
 }
 function drawCompass(){ if (deck) return; /* on the quarterdeck the binnacle is an instrument of its own */
@@ -4371,7 +4378,7 @@ function hud(){ tutTick();
   const d = $('dock'), show = state === 'play' && !!nearPort && !chartOpen;
   if (d.hidden === show) d.hidden = !show;
   if (show) setT(d, deck ? 'F · drop anchor at ' + nearPort.name : 'Drop anchor at ' + nearPort.name + (coarse ? '' : ' · F'));
-  if (deck) deckHud(); cabinSync();
+  if (deck) deckHud(); cabinSync(); { const a3 = gfx3 && state === 'port' && !chartOpen; if (a3 !== ashore3){ ashore3 = a3; document.body.classList.toggle('ashore3', a3); } }
 }
 /* ---------- The quarterdeck: instruments at the edges of the sea ---------- */
 let dk = null, sightOnly = false, warKey = '', placed = false;
@@ -4520,7 +4527,7 @@ let g3res = 1; /* tests draw the 3D sea coarsely: the test browser has no graphi
 function size3(){ if (!g3) return; g3.renderer.setPixelRatio(dpr*g3res); g3.renderer.setSize(vw, vh, false); g3.camera.aspect = vw/Math.max(1, vh); g3.camera.updateProjectionMatrix(); }
 function setGfx(on, quiet){ gfxWant = !!on; if (gfxWant && deck && !init3()){ gfxWant = false; if (!quiet) say('This browser cannot show the 3D view, so the game keeps its 2D drawing.'); }
   gfx3 = gfxWant && deck && !!g3; $('sea3d').hidden = !gfx3; document.body.classList.toggle('gfx3', gfx3); if (!gfx3){ tilt = 0; } else { size3(); tiltGoal = zoomTilt ? TILT*sm3(1.05, 1.75, zoomMul) : tiltGoal; }
-  const b = $('gfxBtn'); b.textContent = 'Graphics: ' + (gfx3 ? '3D sea, ships and land (stage 3)' : '2D'); b.setAttribute('aria-pressed', String(gfx3)); if (!quiet) store('gfx', gfxWant ? '3d' : '2d'); tiltSync(); }
+  const b = $('gfxBtn'); b.textContent = 'Graphics: ' + (gfx3 ? '3D (stage 4 of 5)' : '2D'); b.setAttribute('aria-pressed', String(gfx3)); if (!quiet) store('gfx', gfxWant ? '3d' : '2d'); tiltSync(); if (state === 'port' && curPort && !$('port').hidden) renderPort(); }
 function setZoomTilt(on, quiet){ zoomTilt = !!on; const b = $('ztBtn'); b.textContent = 'Zoom tilts the view: ' + (zoomTilt ? 'on' : 'off'); b.setAttribute('aria-pressed', String(zoomTilt)); if (!quiet) store('ztilt', zoomTilt ? '1' : '0'); }
 function tiltSync(){ const b = $('tiltBtn'); b.setAttribute('aria-pressed', String(tiltGoal > .05)); b.textContent = tiltGoal > .05 ? 'Tilted' : 'From above'; }
 function toggleTilt(){ if (!gfx3){ say(deck ? 'The tilted view needs the 3D sea. Turn it on in the log book, under On deck.' : 'The tilted view is for wide screens.'); return; } tiltGoal = tiltGoal > .05 ? 0 : TILT; tiltSync(); }
@@ -4528,14 +4535,14 @@ function toggleTilt(){ if (!gfx3){ say(deck ? 'The tilted view needs the 3D sea.
 function cam3(camX, camY){ const c = g3.camera, d = (vh/scale)/(2*Math.tan(FOV3*Math.PI/360)), st = Math.sin(tilt), ct = Math.cos(tilt), fz = camY - d*st*.05; g3.d = d; g3.fx = camX; g3.fz = fz;
   c.position.set(camX, d*ct, fz + d*st); c.up.set(0, st, -ct); c.lookAt(camX, 0, fz); c.near = d*.02; c.far = d*400; c.updateProjectionMatrix(); c.updateMatrixWorld(true); }
 function s2w(sx, sy, cap){ /* a point on the screen, to the place on the sea beneath it */
-  if (!gfx3 || !g3 || tilt < .002) return [(sx - vw/2)/scale + camNow.x, (sy - vh/2)/scale + camNow.y];
+  if (!gfx3 || !g3 || tilt < .002 && !g3.port) return [(sx - vw/2)/scale + camNow.x, (sy - vh/2)/scale + camNow.y];
   const c = g3.camera, v = g3.v.set(sx/vw*2 - 1, 1 - sy/vh*2, .5).unproject(c).sub(c.position).normalize(), far = (cap || 6)*g3.d; let t = v.y < -1e-4 ? -c.position.y/v.y : far; if (t > far) t = far;
   return [c.position.x + v.x*t, c.position.z + v.z*t]; }
-function w2s(x, y){ if (!gfx3 || !g3 || tilt < .002) return [(x - camNow.x)*scale + vw/2, (y - camNow.y)*scale + vh/2, true];
+function w2s(x, y){ if (!gfx3 || !g3 || tilt < .002 && !g3.port) return [(x - camNow.x)*scale + vw/2, (y - camNow.y)*scale + vh/2, true];
   const v = g3.v.set(x, 0, y).project(g3.camera); return [(v.x + 1)/2*vw, (1 - v.y)/2*vh, v.z < 1 && v.z > -1]; }
 function begin3(camX, camY){ /* aim the camera, find the patch of sea in view, and turn the 2D drawing onto the flat sheet that covers it */
   const now = performance.now(), rdt = Math.min(.1, (now - realLast)/1000 || 0); realLast = now; tilt += (tiltGoal - tilt)*Math.min(1, rdt*4.5); if (Math.abs(tiltGoal - tilt) < .001) tilt = tiltGoal;
-  cam3(camX, camY); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const p2 of [[0, 0], [vw, 0], [0, vh], [vw, vh], [vw/2, 0]]){ const w = s2w(p2[0], p2[1], 3.3); x0 = Math.min(x0, w[0]); x1 = Math.max(x1, w[0]); y0 = Math.min(y0, w[1]); y1 = Math.max(y1, w[1]); }
+  if (state === 'port' && curPort) camPort3(curPort); else { if (g3.port){ g3.port = false; g3.camera.clearViewOffset(); g3.camera.aspect = vw/Math.max(1, vh); } cam3(camX, camY); } let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const p2 of [[0, 0], [vw, 0], [0, vh], [vw, vh], [vw/2, 0]]){ const w = s2w(p2[0], p2[1], 3.3); x0 = Math.min(x0, w[0]); x1 = Math.max(x1, w[0]); y0 = Math.min(y0, w[1]); y1 = Math.max(y1, w[1]); }
   const s = Math.min(Math.max(x1 - x0, y1 - y0)*1.03, Math.max(vw, vh)/scale*4), R = g3.rect; R.s = s; R.x = (x0 + x1)/2 - s/2; R.y = y1 + s*.015 - s; /* a square, its southern edge just below the foot of the screen */
   mainCx = cx; cx = g3.flatX; cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, g3.FLAT, g3.FLAT); return g3.FLAT/s; }
 function end3(){ /* back to the screen; then the sea and sky are drawn beneath it */
@@ -4549,9 +4556,9 @@ function end3(){ /* back to the screen; then the sea and sky are drawn beneath i
   const c = g3.camera, far = g3.d*300; g3.sea.position.set(c.position.x, 0, c.position.z); g3.sea.scale.set(far, 1, far); g3.dome.position.copy(c.position); g3.dome.scale.setScalar(g3.d*200);
   U.uOrg.value.set(Math.round(g3.fx/16)*16, Math.round(g3.fz/16)*16); U.uE.value = g3.d*13; U.uSeason.value = seasonNow; U.uIce.value = winter() ? 1 : 0;
   const dkn = 1 - darkness()*.55; g3.sun.position.copy(U.uSun.value).multiplyScalar(1000); g3.sun.color.setRGB(mix3(1, 1, day), mix3(.62, .96, day), mix3(.36, .88, day)); g3.sun.intensity = up*(1 - .7*wk)*.62*dkn; g3.hemi.intensity = (.34 + .16*day + .14*wk)*dkn; g3.hemi.color.setRGB(mix3(.75, .78, day), mix3(.62, .86, day), mix3(.6, .95, day));
-  S3.pts.n = S3.glow.n = 0; sync3(g3.rect.x, g3.rect.y, g3.rect.x + g3.rect.s, g3.rect.y + g3.rect.s); fx3();
+  S3.pts.n = S3.glow.n = 0; sync3(g3.rect.x, g3.rect.y, g3.rect.x + g3.rect.s, g3.rect.y + g3.rect.s); towns3(); fx3();
   for (const P of [S3.pts, S3.glow]){ const G = P.o.geometry; G.attributes.position.needsUpdate = G.attributes.aSize.needsUpdate = G.attributes.aCol.needsUpdate = true; G.setDrawRange(0, P.n); P.o.material.uniforms.uPS.value = vh*dpr*g3res/(2*Math.tan(FOV3*Math.PI/360)); }
-  if (!chartOpen) g3.renderer.render(g3.scene, c); tags3(); }
+  if (!chartOpen) g3.renderer.render(g3.scene, c); portTags3(); tags3(); if (state === 'port' && curPort && ashore3) plaques3(); }
 const mix3 = (a, b, t) => a + (b - a)*t;
 $('gfxBtn').addEventListener('click', e => { setGfx(!gfx3); e.currentTarget.blur(); }); $('ztBtn').addEventListener('click', e => { setZoomTilt(!zoomTilt); e.currentTarget.blur(); }); $('tiltBtn').addEventListener('click', e => { toggleTilt(); e.currentTarget.blur(); });
 /* ---------- The 3D layer, stage 2: ships ----------
@@ -4756,6 +4763,60 @@ function land3Init(T, U, SKY){ const N = 200, geo = new T.PlaneGeometry(2, 2, N,
         float dist=length(cameraPosition-vP); vec3 v=(cameraPosition-vP)/dist; float hz=1.-exp(-pow(max(0.,dist-uD*1.25)/(uD*2.6),2.)); col=mix(col,tone(sky(normalize(vec3(-v.x,.015,-v.z)))),hz);
         gl_FragColor=vec4(col,1.); }` }));
   m.frustumCulled = false; m.renderOrder = -.5; return m; }
+/* ---------- The 3D layer, stage 4: towns and forts ----------
+   Every town is raised from the plan the 2D game already draws: the same houses, church, forts, walls, quay and jetties,
+   in the same places, with roofs after the nation that built it and the flag of the nation that holds it. Ashore, the
+   camera stands off the anchorage and looks in at the town. */
+const TOWN3 = new Map(); let ashore3 = false;
+function buildTown3(q){ const T = THREE; if (!q.b) buildTown(q); const sp = q.spec, m = Mg(), roofs = ROOFS[sp.roof], wall = WALLS[sp.roof], span = q.span, c = Math.cos(q.ang), n = Math.sin(q.ang), sc = sp.land ? .72 : 1, r = rng(q.name.length*131 + q.name.charCodeAt(0));
+  const gy = (a, b) => Math.max(0, hgt3(q.x + (c*a - n*b)*sc, q.y + (n*a + c*b)*sc))/sc, stone = '#a7a99e', lights = [], flags = [], spots = {};
+  const prism = (d, h, w, a, y, b, hex, ov) => { const s = new T.Shape(); s.moveTo(-d/2 - ov, 0); s.lineTo(d/2 + ov, 0); s.lineTo(0, h); s.closePath(); const g = new T.ExtrudeGeometry(s, { depth: w + ov*2, bevelEnabled: false }); mAdd(m, g, hex, new T.Matrix4().makeTranslation(a, y, b - w/2 - ov)); };
+  const house = (a, b, d, w, wh, roof, wl) => { const y = gy(a, b); mBox(m, d, wh + 1, w, a, y + wh/2 - .5, b, wl); prism(d, d*.42, w, a, y + wh, b, roof, .8); return y + wh; };
+  const poly = (pts, a, b, h, hex, y0) => { const s = new T.Shape(); pts.forEach((v, i) => i ? s.lineTo(v[0], -v[1]) : s.moveTo(v[0], -v[1])); s.closePath(); const g = new T.ExtrudeGeometry(s, { depth: h, bevelEnabled: false }); g.rotateX(-Math.PI/2); mAdd(m, g, hex, new T.Matrix4().makeTranslation(a, y0, b)); };
+  const pole = (a, y, b, h) => { mSpar(m, [a, y, b], [a, y + h, b], .35, .22, '#5a4630', 5); flags.push([a, y + h, b]); };
+  /* quay, jetties, the building slip */
+  if (sp.roof !== 'thatch') mBox(m, 11, 1.4, span*2, -5, .75, 0, '#b5ae9b');
+  for (const jb of q.jet){ mBox(m, 62, .7, 9, 27, 1.5, jb, '#8f6639'); for (const d of [0, 19, 38, 57]) for (const k of [-4.6, 4.6]) mBox(m, 1.5, 3, 1.5, d, .6, jb + k, '#3f2913'); }
+  if (q.yard != null){ const y = gy(4, q.yard); mBox(m, 34, 1, 18, 7, y + .5, q.yard, '#9a7a4e'); for (let i = -9; i <= 15; i += 4){ mBox(m, .8, 5 - Math.abs(i - 3)*.2, 10, 3 + i, y + 3, q.yard, '#6b4a26'); } mBox(m, 30, .9, 1.2, 3, y + 1.3, q.yard, '#5a3a1c'); spots.yard = [6, y + 9, q.yard]; }
+  /* houses and huts */ let tav = null, far = null;
+  q.b.forEach((b, i) => { if (b.hut){ const y = gy(b.a, b.b), M = new T.Matrix4().makeTranslation(b.a, y + 5.4, b.b); mAdd(m, new T.CylinderGeometry(0, 8, 6.4, 8), '#c2a35c', M); mAdd(m, new T.CylinderGeometry(5.2, 5.2, 3, 8), '#b89868', new T.Matrix4().makeTranslation(b.a, y + 1.4, b.b)); return; }
+    const top = house(b.a, b.b, b.d, b.w, 5.5 + (b.k % 2)*2.2, roofs[b.k % roofs.length][0], wall); if (r() < .34) lights.push([b.a + b.d*.52, top - 2.2, b.b]);
+    if (b.a > -24 && (!tav || Math.abs(b.b + 14) < Math.abs(tav.b + 14))) tav = b; if (!far || b.a - Math.abs(b.b)*.2 < far.a - Math.abs(far.b)*.2) far = b; });
+  if (tav){ const y = gy(tav.a, tav.b); mBox(m, .5, 6, .5, tav.a + tav.d/2 + 2.4, y + 3, tav.b, '#3f2913'); mBox(m, .4, 2.4, 3.2, tav.a + tav.d/2 + 2.4, y + 5.2, tav.b + 1.9, '#7a2f24'); lights.push([tav.a + tav.d/2 + 2.4, y + 4, tav.b + 1.6]); spots.tavern = [tav.a, y + 13, tav.b]; }
+  /* church: a dome and twin towers in the Spanish towns, a spire or a square tower elsewhere */
+  if (q.church){ const big = q.church.big, k = big ? 1.5 : 1, a = q.church.a, y = gy(a, 0), white = '#f4efe2'; mBox(m, 24*k, 11*k, 28*k, a, y + 5.5*k, 0, white); prism(24*k, 8*k, 28*k, a, y + 11*k, 0, sp.roof === 'tile' ? '#b64a30' : '#6f7780', .6);
+    if (big && sp.roof === 'tile'){ for (const sd of [-1, 1]){ mBox(m, 8*k, 24*k, 8*k, a + 14*k, y + 12*k, sd*10*k, white); mAdd(m, new T.SphereGeometry(4.4*k, 10, 6, 0, TAU, 0, Math.PI/2), '#b64a30', new T.Matrix4().makeTranslation(a + 14*k, y + 24*k, sd*10*k)); } mAdd(m, new T.SphereGeometry(7.5*k, 12, 7, 0, TAU, 0, Math.PI/2), '#9db7c4', new T.Matrix4().makeTranslation(a - 2*k, y + 17*k, 0)); }
+    else { const th = (sp.roof === 'clap' ? 24 : 20)*k; mBox(m, 10*k, th, 10*k, a + 15*k, y + th/2, 0, white); mAdd(m, new T.CylinderGeometry(0, 7.4*k, (sp.roof === 'clap' || sp.roof === 'slate' ? 16 : 7)*k, 4), sp.roof === 'tile' ? '#b64a30' : '#525a62', new T.Matrix4().makeRotationY(Math.PI/4).setPosition(a + 15*k, y + th + (sp.roof === 'clap' || sp.roof === 'slate' ? 8 : 3.5)*k, 0)); }
+    lights.push([a + 12*k, y + 6, 6*k]); if (sp.sz === 3){ /* the market square before the church */ const pa = a + 34, py = gy(pa, 0), AW = ['#b5564a', '#e6dcc2', '#5f7f96', '#b98a3c']; for (let i = 0; i < 6; i++){ const sa = pa - 6 + (i % 2)*12, sb = -11 + Math.floor(i/2)*11; mBox(m, 6.5, .4, 6.5, sa, py + 3.6, sb, AW[i % 4], .3); for (const v of [[-2.6, -2.6], [2.6, 2.6], [-2.6, 2.6], [2.6, -2.6]]) mBox(m, .35, 3.6, .35, sa + v[0], py + 1.8, sb + v[1], '#5a4630'); } spots.market = [pa, py + 10, 0]; } }
+  if (!spots.market && sp.roof !== 'thatch'){ const AW = ['#b5564a', '#e6dcc2', '#5f7f96']; for (let i = 0; i < 3; i++){ const sb = 10 + i*8; mBox(m, 5.5, .4, 6, -5.5, 4.6, sb, AW[i], .2); mBox(m, .35, 3.3, .35, -7.6, 3, sb - 2.4, '#5a4630'); mBox(m, .35, 3.3, .35, -3.4, 3, sb + 2.4, '#5a4630'); } spots.market = [-5.5, 11, 18]; }
+  /* the governor's house, behind the town where there is ground for it */
+  if (sp.sz >= 2 && !sp.land){ for (const v of [[-(q.depth + 26), span*.42], [-(q.depth + 26), -span*.42], [-(q.depth + 26), 0]]){ const w = [q.x + c*v[0] - n*v[1], q.y + n*v[0] + c*v[1]]; if (!isLand(w[0], w[1]) || !isLand(w[0] - c*12, w[1] - n*12)) continue;
+      const y = gy(v[0], v[1]); mBox(m, 16, 10, 30, v[0], y + 5, v[1], '#efe6d2'); prism(16, 6.5, 30, v[0], y + 10, v[1], '#5f6872', 1); for (const sd of [-1, 1]){ mBox(m, 12, 8, 9, v[0] + 12, y + 4, v[1] + sd*10.5, '#efe6d2'); prism(9, 4, 12, v[0] + 12, y + 8, v[1] + sd*10.5, '#5f6872', .6); } mBox(m, 10, .3, 12, v[0] + 13, y + .3, v[1], '#6f8a52'); pole(v[0] + 9, y, v[1], 22); lights.push([v[0] + 8.3, y + 5, v[1] + 4], [v[0] + 8.3, y + 5, v[1] - 4]); spots.governor = [v[0], y + 20, v[1]]; break; } }
+  if (!spots.governor && far){ const y = gy(far.a, far.b); spots.governor = [far.a, y + 14, far.b]; if (!sp.land) pole(far.a - far.d/2 - 2, y, far.b, 16); }
+  /* forts and the town wall */
+  q.forts.forEach(f => { let shape, h; if (f.kind === 'star'){ shape = []; for (let i = 0; i < 10; i++){ const a = i/10*TAU, rr = i % 2 ? 15 : 25; shape.push([Math.cos(a)*rr, Math.sin(a)*rr]); } h = 9; } else if (f.kind === 'castle'){ shape = [[-20,-24],[-12,-24],[-12,-18],[12,-18],[12,-24],[20,-24],[20,-12],[26,-12],[26,12],[20,12],[20,24],[12,24],[12,18],[-12,18],[-12,24],[-20,24],[-20,12],[-14,12],[-14,-12],[-20,-12]]; h = 13; } else if (f.kind === 'tower'){ shape = []; for (let i = 0; i < 12; i++){ const a = i/12*TAU; shape.push([Math.cos(a)*10, Math.sin(a)*10]); } h = 19; } else { shape = [[10,-20],[14,-12],[14,12],[10,20],[-4,20],[-4,-20]]; h = 5.5; }
+    const y = gy(f.a, f.b); poly(shape, f.a, f.b, h, stone, y); poly(shape.map(v => [v[0]*.72, v[1]*.72]), f.a, f.b, .5, '#8d8f84', y + h); if (f.kind === 'star' || f.kind === 'castle'){ mBox(m, 12, 7, 12, f.a - 3, y + h + 3.5, f.b, '#b9b6a6'); pole(f.a - 3, y + h + 7, f.b, 14); } else pole(f.a - 1, y + h, f.b, 13);
+    for (let i = 0; i < (f.kind === 'battery' ? 4 : 6); i++){ const gb = f.b + (i - (f.kind === 'battery' ? 1.5 : 2.5))*6; mAdd(m, new T.CylinderGeometry(.6, .8, 6, 6), '#17181b', new T.Matrix4().makeRotationZ(-Math.PI/2).setPosition(f.a + (f.kind === 'battery' ? 12 : f.kind === 'star' ? 14 : 24), y + h + .9, gb)); } });
+  for (let i = 1; i < q.wall.length; i++){ const A = q.wall[i - 1], B = q.wall[i]; if (!A[2] || !B[2]) continue; const dx = B[0] - A[0], dz = B[1] - A[1], len = Math.hypot(dx, dz), y = gy((A[0] + B[0])/2, (A[1] + B[1])/2); mBox(m, len + 1, 7, 3.6, (A[0] + B[0])/2, y + 3.5, (A[1] + B[1])/2, '#b9b6a6', -Math.atan2(dz, dx)); if (i % 5 === 2) mBox(m, 11, 10, 11, A[0] - 3, y + 5, A[1], stone); }
+  spots.fleet = [70, 12, 0]; if (!spots.governor) spots.governor = [-24, 12, 0]; if (!spots.tavern) spots.tavern = [-14, 10, -16]; /* a landing with no house to hang a plaque on still has its places */ if (!spots.yard) spots.yard = [-8, 10, -(span - 10)]; if (!spots.market) spots.market = [-12, 10, 12];
+  const g = new T.Group(); g.position.set(q.x, 0, q.y); g.rotation.y = -q.ang; g.scale.setScalar(sc); g.add(new T.Mesh(mGeo(m), S3.body)); const fl = flags.map(v => { const f = new T.Mesh(S3.flagGeo, flagMat3(q.nk)); f.position.set(v[0], v[1], v[2]); f.scale.set(11, 7, 11); g.add(f); return f; });
+  return { key: q.nk, g, fl, lights, spots, sc }; }
+function towns3(){ /* raise the towns that are near enough to see; lamps at night; flags to the wind */ const fx = g3.fx, fz = g3.fz, far = Math.max(2400, g3.d*5), dk = darkness() > .25, c0 = Math.cos, s0 = Math.sin;
+  for (const q of ports){ let v = TOWN3.get(q); const near = Math.hypot(q.x - fx, q.y - fz) < far; if (!near){ if (v) v.g.visible = false; continue; }
+    if (!v || v.key !== q.nk){ if (v) g3.fleet.remove(v.g); v = buildTown3(q); TOWN3.set(q, v); g3.fleet.add(v.g); } v.g.visible = true; const wa = -(wind.dir - q.ang); for (const f of v.fl) f.rotation.y = wa;
+    if (dk && Math.hypot(q.x - fx, q.y - fz) < g3.d*2.2){ const c = c0(q.ang), n = s0(q.ang); for (const L of v.lights){ const x = q.x + (c*L[0] - n*L[2])*v.sc, y = q.y + (n*L[0] + c*L[2])*v.sc; put3(S3.glow, x, L[1]*v.sc, y, 9, 1, .8, .45, .5); put3(S3.glow, x, L[1]*v.sc, y, 2.2, 1, .92, .65, .9); } } } }
+function spot3(q, id){ /* where one of a town's places stands in the world */ const v = TOWN3.get(q); if (!v || !v.spots[id]) return null; const s = v.spots[id], c = Math.cos(q.ang), n = Math.sin(q.ang); return [q.x + (c*s[0] - n*s[2])*v.sc, s[1]*v.sc, q.y + (n*s[0] + c*s[2])*v.sc]; }
+function camPort3(q){ /* ashore: stand off the anchorage and look in at the town, framed in the strip above the papers */ if (!q.b) buildTown(q); const cam = g3.camera, c = Math.cos(q.ang), n = Math.sin(q.ang), sc = q.spec.land ? .72 : 1, half = (q.span + 95)*sc, tau = 1.02, ptop = clamp(vw*.2049, 210, vh*.46), off = Math.round(vh/2 - ptop*.56);
+  const hf = Math.tan(FOV3*Math.PI/360)*vw/(vh + 2*off), d = Math.max(half/hf*1.16, 260), ax = q.x - c*(q.depth*.3 - 22)*sc, az = q.y - n*(q.depth*.3 - 22)*sc; g3.d = d; g3.fx = ax; g3.fz = az; g3.port = true;
+  cam.aspect = vw/(vh + 2*off); cam.setViewOffset(vw, vh + 2*off, 0, 2*off, vw, vh); cam.position.set(ax + c*d*Math.sin(tau), d*Math.cos(tau), az + n*d*Math.sin(tau)); cam.up.set(0, 1, 0); cam.lookAt(ax, 0, az); cam.near = d*.02; cam.far = d*400; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); }
+function plaques3(){ /* each building's plaque stands over the building itself */ const q = curPort, ptop = clamp(vw*.2049, 210, vh*.46), v3 = g3.v;
+  document.querySelectorAll('#townTabs [data-tab]').forEach(b => { const w = spot3(q, b.dataset.tab); if (!w) return; v3.set(w[0], w[1], w[2]).project(g3.camera); const x = clamp((v3.x + 1)/2*vw, 70, vw - 70), y = clamp((1 - v3.y)/2*vh, 96, ptop - 26); b._x = x; b._y = y; }); const bs = [...document.querySelectorAll('#townTabs [data-tab]')].filter(b => b._x != null && b.dataset.tab !== 'fleet').sort((a, b) => a._x - b._x);
+  for (let i = 1; i < bs.length; i++) if (bs[i]._x - bs[i - 1]._x < 118 && Math.abs(bs[i]._y - bs[i - 1]._y) < 30) bs[i]._y = bs[i - 1]._y - 32 >= 96 ? bs[i - 1]._y - 32 : bs[i - 1]._y + 32; /* two plaques that would cover each other are stepped apart */
+  for (const b of bs){ const L = Math.round(b._x) + 'px', Tp = Math.round(b._y) + 'px'; if (b.style.left !== L) b.style.left = L; if (b.style.top !== Tp) b.style.top = Tp; } }
+function portTags3(){ /* the name of each town in sight, upright on the screen */ const v3 = g3.v; cx.textAlign = 'center';
+  for (const [q, v] of TOWN3){ if (!v.g.visible || state === 'port' && q === curPort) continue; const c = Math.cos(q.ang), n = Math.sin(q.ang), a = -(q.depth*.5)*v.sc; v3.set(q.x + c*a, 62*v.sc, q.y + n*a).project(g3.camera); if (v3.z > 1 || v3.z < -1) continue; const x = (v3.x + 1)/2*vw, y = (1 - v3.y)/2*vh; if (x < -80 || x > vw + 80 || y < 0 || y > vh + 20) continue;
+    const far = Math.hypot(q.x - g3.fx, q.y - g3.fz)/g3.d, al = clamp(2.6 - far, 0, 1); if (al <= 0) continue; cx.globalAlpha = al; cx.lineWidth = 4; cx.strokeStyle = 'rgba(8,25,30,.85)'; cx.font = '20px "IM Fell English SC", Georgia, serif'; cx.strokeText(q.name, x, y); cx.fillStyle = C.bone; cx.fillText(q.name, x, y);
+    cx.font = '700 11px "Alegreya Sans", sans-serif'; cx.lineWidth = 3; const sub = q.nation.adj.toUpperCase() + (hostile(q.nk) ? ' · CLOSED TO YOU' : ''); cx.strokeText(sub, x, y + 14); cx.fillStyle = hostile(q.nk) ? '#ff8a73' : q.nation.tag; cx.fillText(sub, x, y + 14); } cx.globalAlpha = 1; }
 let frozen = false; /* tests stop the clock to compare pictures */
 function frame(t){ toastTick(Math.min(.1, (t - last)/1000 || 0)); const dt = Math.min(.05, (t - last)/1000 || 0)*PACES[paceIdx][0];
   last = t; const held2 = chartOpen || menuOpen || paused || frozen; try { if (!held2){ const n = Math.ceil(PACES[paceIdx][0]);
@@ -4786,7 +4847,7 @@ if (location.hash === '#test') window.__sp = { update, ashore, openPort, closePo
   tradeSail, pickOnChart, pickClick, startTrade, tradePlan, tradeCall, get chartPick(){ return chartPick; }, get chartGeo(){ return chartGeo; },
   say, dock, think, assign, fleetSignal, dispatch, admits, repairCost, payRepairs, taskOut, get dispatches(){ return dispatches;
     }, get dispNew(){ return dispNew; }, MAXSQ, toastTick, get toastQ(){ return toastQ; },
-  setGfx, get gfx3(){ return gfx3; }, get ships3(){ return S3.n; }, get views3(){ return S3.views; }, get cls3(){ return S3.cls; }, hgt3, get land3(){ return g3 && g3.land; }, stillAir(){ drift.x = drift.y = 0; clouds.forEach((c, i) => { c.x = i*977 % 3200; c.y = i*613 % 3200; c.s = 700 + i*55; }); }, bench3(n){ const R = g3.rect, t = performance.now(); for (let i = 0; i < n; i++){ S3.pts.n = S3.glow.n = 0; sync3(R.x, R.y, R.x + R.s, R.y + R.s); fx3(); } return (performance.now() - t)/n; }, get draws3(){ return g3.renderer.info.render.calls; }, set3dRes(v){ g3res = v; size3(); }, setTilt(v){ tilt = tiltGoal = v; tiltSync(); }, get tilt(){ return tilt; }, get tiltGoal(){ return tiltGoal; }, toggleTilt, s2w, w2s, setZoom, get g3rect(){ return g3 && g3.rect; },
+  setGfx, get gfx3(){ return gfx3; }, get ships3(){ return S3.n; }, get views3(){ return S3.views; }, get cls3(){ return S3.cls; }, get towns3(){ return TOWN3; }, buildTown3, get g3(){ return g3; }, spot3, hgt3, get land3(){ return g3 && g3.land; }, stillAir(){ drift.x = drift.y = 0; clouds.forEach((c, i) => { c.x = i*977 % 3200; c.y = i*613 % 3200; c.s = 700 + i*55; }); }, bench3(n){ const R = g3.rect, t = performance.now(); for (let i = 0; i < n; i++){ S3.pts.n = S3.glow.n = 0; sync3(R.x, R.y, R.x + R.s, R.y + R.s); fx3(); } return (performance.now() - t)/n; }, get draws3(){ return g3.renderer.info.render.calls; }, set3dRes(v){ g3res = v; size3(); }, setTilt(v){ tilt = tiltGoal = v; tiltSync(); }, get tilt(){ return tilt; }, get tiltGoal(){ return tiltGoal; }, toggleTilt, s2w, w2s, setZoom, get g3rect(){ return g3 && g3.rect; },
   whereIs, get chartMark(){ return chartMark; }, setPace, get pace(){ return paceIdx; }, PACES, earn, makeShip,
   navyStop, shoreAction, spawnRival, rivalTick, RIVALS, get rivals(){ return rivals;
     }, get morale(){ return morale; }, set morale(v){ morale = v; }, get officers(){ return officers;

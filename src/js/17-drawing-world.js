@@ -205,6 +205,7 @@ function drawPort0(q){
   q.forts.forEach(f => drawFort(q, f));
   if (state === 'play' && Math.hypot(q.x-p.x, q.y-p.y) < 560){ cx.setLineDash([6, 8]); cx.strokeStyle = 'rgba(214,165,78,.5)'; cx.lineWidth = 1.5;
     circle(cx, q.x, q.y, 170); cx.stroke(); cx.setLineDash([]); }
+  if (mainCx) return; /* with the 3D view the town's name stands upright on the screen instead */
   const lb = P(-(q.depth + 46), 0); cx.textAlign = 'center'; cx.lineWidth = 4; cx.strokeStyle = 'rgba(8,25,30,.85)';
   cx.font = '22px "IM Fell English SC", Georgia, serif'; cx.strokeText(q.name, lb[0], lb[1]); cx.fillStyle = C.bone; cx.fillText(q.name, lb[0], lb[1]);
   cx.font = '700 11px "Alegreya Sans", sans-serif'; cx.lineWidth = 3; const sub = q.nation.adj.toUpperCase() + (hostile(q.nk) ? ' · CLOSED TO YOU' : '');
