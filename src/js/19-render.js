@@ -168,9 +168,9 @@ function render(dt){
       if (s.x < -.05) s.x += 1.1; if (s.x > 1.05) s.x -= 1.1; if (s.y < -.05) s.y += 1.1; if (s.y > 1.05) s.y -= 1.1;
       const sx = s.x*vw, sy = s.y*vh; cx.beginPath(); cx.moveTo(sx, sy); cx.lineTo(sx - wc*s.l, sy - wn*s.l); cx.stroke(); } }
   const dk = darkness(), wk = weather.k, sun = sunAt();
-  if (weather.kind === 'rain' || weather.kind === 'storm'){ cx.fillStyle = 'rgba(8,18,28,' + ((weather.kind === 'storm' ? (weather.hur ? .5 : .34) : .2)*wk).toFixed(3) + ')'; cx.fillRect(0, 0, vw, vh); }
-  if (Math.abs(sun) < .3 && dk < .5){ cx.fillStyle = 'rgba(255,140,60,' + ((.3 - Math.abs(sun))*.4).toFixed(3) + ')'; cx.fillRect(0, 0, vw, vh); }
-  if (dk > .01){ cx.fillStyle = 'rgba(4,10,38,' + dk.toFixed(3) + ')'; cx.fillRect(0, 0, vw, vh);
+  if (!on3 && (weather.kind === 'rain' || weather.kind === 'storm')){ cx.fillStyle = 'rgba(8,18,28,' + ((weather.kind === 'storm' ? (weather.hur ? .5 : .34) : .2)*wk).toFixed(3) + ')'; cx.fillRect(0, 0, vw, vh); }
+  if (!on3 && Math.abs(sun) < .3 && dk < .5){ cx.fillStyle = 'rgba(255,140,60,' + ((.3 - Math.abs(sun))*.4).toFixed(3) + ')'; cx.fillRect(0, 0, vw, vh); }
+  if (!on3 && dk > .01){ cx.fillStyle = 'rgba(4,10,38,' + dk.toFixed(3) + ')'; cx.fillRect(0, 0, vw, vh);
     if (weather.kind === 'clear' && dk > .3){ const mg = cx.createLinearGradient(vw*.3, 0, vw*.7, vh*.25);
       mg.addColorStop(0, 'rgba(205,220,255,0)'); mg.addColorStop(.5, 'rgba(205,220,255,' + (dk*.12).toFixed(3) + ')');
       mg.addColorStop(1, 'rgba(205,220,255,0)'); cx.fillStyle = mg; cx.fillRect(0, 0, vw, vh);
@@ -189,7 +189,7 @@ function render(dt){
         if (q.spec.sz >= 2 && !q.spec.land){ const fl = Math.max(0, Math.sin(time*1.3 + q.x*.01));
         glow(q.x + (q.ox - q.x)*.25, q.y + (q.oy - q.y)*.25, 26 + 30*fl, .35 + .5*fl); } /* the harbour light */ }
     cx.restore(); }
-  if (weather.kind === 'fog' && wk > 0){ cx.fillStyle = 'rgba(196,206,206,' + (.42*wk).toFixed(3) + ')'; cx.fillRect(0, 0, vw, vh);
+  if (!on3 && weather.kind === 'fog' && wk > 0){ cx.fillStyle = 'rgba(196,206,206,' + (.42*wk).toFixed(3) + ')'; cx.fillRect(0, 0, vw, vh);
     for (let i = 0; i < 7; i++){ const fx = ((h1(i*7.1)*vw*1.4 + time*(8 + i*3)) % (vw*1.4)) - vw*.2, fy = h1(i*3.3 + 1)*vh, r = 180 + h1(i)*220;
       const g = cx.createRadialGradient(fx, fy, 0, fx, fy, r); g.addColorStop(0, 'rgba(225,232,232,' + (.3*wk).toFixed(3) + ')');
         g.addColorStop(1, 'rgba(225,232,232,0)'); cx.fillStyle = g; cx.fillRect(fx - r, fy - r, r*2, r*2); } }

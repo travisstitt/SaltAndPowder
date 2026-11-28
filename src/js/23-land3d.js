@@ -26,15 +26,15 @@ function hgt3(x, y){ /* the same height, worked out in the script, for whatever 
 function land3Init(T, U, SKY){ const N = 200, geo = new T.PlaneGeometry(2, 2, N, N); geo.rotateX(-Math.PI/2);
   const m = new T.Mesh(geo, new T.ShaderMaterial({ uniforms: U,
     vertexShader: LANDGL + ' uniform vec2 uOrg; uniform float uE; varying vec3 vP; void main(){ vec2 t=position.xz; vec2 q=uOrg+uE*(.07*t+.93*t*t*t); float h=hgt(q); vP=vec3(q.x,h,q.y); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }',
-    fragmentShader: 'precision highp float; uniform vec3 uRect,uLat; uniform float uD,uSeason; uniform sampler2D uFlat; varying vec3 vP;' + SKY + LANDGL + `
+    fragmentShader: 'precision highp float; uniform vec3 uRect,uLat; uniform float uSeason; uniform sampler2D uFlat; varying vec3 vP;' + SKY + LANDGL + `
       void main(){ vec2 q=vP.xz; vec2 f=fieldAt(q); float d=f.r*2040.; vec2 uv=(q-uRect.xy)/uRect.z; float e=0.; vec4 fl=vec4(0.);
         if(uv.x>0.&&uv.x<1.&&uv.y>0.&&uv.y<1.){ e=smoothstep(0.,.03,min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y))); fl=texture2D(uFlat,vec2(uv.x,1.-uv.y)); }
         if(f.r<.003||(e>.5&&fl.a<.5&&d<44.)) discard; /* the field says where land is; close to the shore the painted coast has the last word */
         float ep=14.; vec3 n=normalize(vec3(hgt(q-vec2(ep,0.))-hgt(q+vec2(ep,0.)),2.*ep,hgt(q-vec2(0.,ep))-hgt(q+vec2(0.,ep))));
         float lat=uLat.x-q.y/uLat.y; vec3 veg=mix(vec3(.31,.48,.27),vec3(.18,.31,.22),smoothstep(30.,42.,lat)); if(uSeason>.5&&uSeason<1.5) veg=mix(veg,vec3(.55,.36,.16),smoothstep(37.,43.,lat)*.5);
         vec3 pr=mix(vec3(.87,.81,.63),veg,smoothstep(28.,75.,d)); pr=mix(pr,vec3(.43,.45,.36),smoothstep(120.,260.,vP.y)); if(uSeason>1.5) pr=mix(pr,vec3(.9,.92,.94),smoothstep(39.,43.,lat)*.75);
-        vec3 col=mix(pr,fl.rgb,e*fl.a); float steep=smoothstep(.8,.55,n.y); col=mix(col,vec3(.5,.47,.41),steep*.55);
+        vec3 col=mix(pr,fl.rgb,e*fl.a); float steep=(1.-smoothstep(.55,.8,n.y)); col=mix(col,vec3(.5,.47,.41),steep*.55);
         float lit=(.42+.75*max(dot(n,uSun),0.))/(.42+.75*max(uSun.y,.15)); col*=clamp(mix(1.,lit,.92),.42,1.45);
-        float dist=length(cameraPosition-vP); vec3 v=(cameraPosition-vP)/dist; float hz=1.-exp(-pow(max(0.,dist-uD*1.25)/(uD*2.6),2.)); col=mix(col,tone(sky(normalize(vec3(-v.x,.015,-v.z)))),hz);
+        float dist=length(cameraPosition-vP); vec3 v=(cameraPosition-vP)/dist; col=air(col,dist,v);
         gl_FragColor=vec4(col,1.); }` }));
   m.frustumCulled = false; m.renderOrder = -.5; return m; }

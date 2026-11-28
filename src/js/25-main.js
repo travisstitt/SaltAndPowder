@@ -1,14 +1,14 @@
-let frozen = false; /* tests stop the clock to compare pictures */
+let frozen = false, bad3 = 0; /* tests stop the clock to compare pictures */
 function frame(t){ toastTick(Math.min(.1, (t - last)/1000 || 0)); const dt = Math.min(.05, (t - last)/1000 || 0)*PACES[paceIdx][0];
   last = t; const held2 = chartOpen || menuOpen || paused || frozen; try { if (!held2){ const n = Math.ceil(PACES[paceIdx][0]);
-  for (let k = 0; k < n; k++) update(dt/n); } render(held2 ? 0 : dt); hud(); if (state === 'port' && !menuOpen) paintTown();
-  } catch (e){ cx.setTransform(1, 0, 0, 1, 0, 0); if (lastErr !== e.message){ lastErr = e.message;
+  for (let k = 0; k < n; k++) update(dt/n); } render(held2 ? 0 : dt); hud(); if (state === 'port' && !menuOpen) paintTown(); bad3 = 0;
+  } catch (e){ cx.setTransform(1, 0, 0, 1, 0, 0); if (gfx3 && ++bad3 >= 3){ bad3 = 0; g3Failed = true; setGfx(false); say('The 3D view failed, so the game has gone back to its 2D drawing.'); } if (lastErr !== e.message){ lastErr = e.message;
   console.error(e); } } /* one bad frame must never stop the game */ requestAnimationFrame(frame); }
 function start(data){
   data = data || {};
   const sz = +recall('zoom'); if (sz) zoomMul = clamp(sz, .3, 2);
   setDiff(recall('diff')); resize(); newGame(data.p ? data : null); setDiff(diff); refreshTitle();
-  setZoomTilt(recall('ztilt') !== '0', true); setGfx(recall('gfx') === '3d', true);
+  setZoomTilt(recall('ztilt') !== '0', true); { const gp = recall('gfx'); setGfx(gp ? gp === '3d' : location.hash !== '#test', true); } /* 3D unless you chose 2D; the test suites start from 2D */
   const sp = recall('pace'), sa = recall('aim'); setPace(sp == null ? 1 : +sp); setAssist(sa == null ? true : sa === '1');
   if (data.p){ $('title').hidden = true; state = 'play'; }
   requestAnimationFrame(frame);
@@ -28,7 +28,7 @@ if (location.hash === '#test') window.__sp = { update, ashore, openPort, closePo
   tradeSail, pickOnChart, pickClick, startTrade, tradePlan, tradeCall, get chartPick(){ return chartPick; }, get chartGeo(){ return chartGeo; },
   say, dock, think, assign, fleetSignal, dispatch, admits, repairCost, payRepairs, taskOut, get dispatches(){ return dispatches;
     }, get dispNew(){ return dispNew; }, MAXSQ, toastTick, get toastQ(){ return toastQ; },
-  setGfx, get gfx3(){ return gfx3; }, get ships3(){ return S3.n; }, get views3(){ return S3.views; }, get cls3(){ return S3.cls; }, get towns3(){ return TOWN3; }, buildTown3, get g3(){ return g3; }, spot3, hgt3, get land3(){ return g3 && g3.land; }, stillAir(){ drift.x = drift.y = 0; clouds.forEach((c, i) => { c.x = i*977 % 3200; c.y = i*613 % 3200; c.s = 700 + i*55; }); }, bench3(n){ const R = g3.rect, t = performance.now(); for (let i = 0; i < n; i++){ S3.pts.n = S3.glow.n = 0; sync3(R.x, R.y, R.x + R.s, R.y + R.s); fx3(); } return (performance.now() - t)/n; }, get draws3(){ return g3.renderer.info.render.calls; }, set3dRes(v){ g3res = v; size3(); }, setTilt(v){ tilt = tiltGoal = v; tiltSync(); }, get tilt(){ return tilt; }, get tiltGoal(){ return tiltGoal; }, toggleTilt, s2w, w2s, setZoom, get g3rect(){ return g3 && g3.rect; },
+  setGfx, get gfx3(){ return gfx3; }, get ships3(){ return S3.n; }, get views3(){ return S3.views; }, get cls3(){ return S3.cls; }, get towns3(){ return TOWN3; }, buildTown3, get g3(){ return g3; }, spot3, hgt3, get land3(){ return g3 && g3.land; }, stillAir(){ drift.x = drift.y = 0; clouds.forEach((c, i) => { c.x = i*977 % 3200; c.y = i*613 % 3200; c.s = 700 + i*55; }); }, bench3(n){ const R = g3.rect, t = performance.now(); for (let i = 0; i < n; i++){ S3.pts.n = S3.glow.n = 0; sync3(R.x, R.y, R.x + R.s, R.y + R.s); fx3(); } return (performance.now() - t)/n; }, get draws3(){ return g3.renderer.info.render.calls; }, set3dRes(v){ g3res = v; g3auto = false; size3(); }, govern3, get res3(){ return g3res; }, setTilt(v){ tilt = tiltGoal = v; tiltSync(); }, get tilt(){ return tilt; }, get tiltGoal(){ return tiltGoal; }, toggleTilt, s2w, w2s, setZoom, get g3rect(){ return g3 && g3.rect; },
   whereIs, get chartMark(){ return chartMark; }, setPace, get pace(){ return paceIdx; }, PACES, earn, makeShip,
   navyStop, shoreAction, spawnRival, rivalTick, RIVALS, get rivals(){ return rivals;
     }, get morale(){ return morale; }, set morale(v){ morale = v; }, get officers(){ return officers;

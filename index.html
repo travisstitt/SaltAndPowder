@@ -719,8 +719,8 @@ body.ashore3 #townWrap::after{display:none}
     <p class="note">Each can be lean, normal or rich. They apply at once and are remembered on this device.</p>
     <div class="dk"><ul class="ledger"><li class="sec">On deck</li></ul>
     <div class="seg" id="menuOpts" role="group" aria-label="Aim, sound, zoom and full screen"></div>
-    <div class="seg" role="group" aria-label="Graphics"><button type="button" id="gfxBtn" aria-pressed="false" title="Draw the sea, sky, ships, land and towns in 3D.">Graphics: 2D</button><button type="button" id="ztBtn" aria-pressed="true" title="With the 3D sea: zooming in leans the view toward the horizon">Zoom tilts the view: on</button></div>
-    <p class="note">The 3D sea is work in progress. Press Z, or use the button on the binnacle, to look from above or tilted toward the horizon.</p>
+    <div class="seg" role="group" aria-label="Graphics"><button type="button" id="gfxBtn" aria-pressed="false" title="Draw the world in 3D, or as the flat 2D picture. 2D is used by itself where 3D is not available.">Graphics: 2D</button><button type="button" id="ztBtn" aria-pressed="true" title="With the 3D sea: zooming in leans the view toward the horizon">Zoom tilts the view: on</button></div>
+    <p class="note">In 3D, press Z or use the button on the binnacle to look from above or tilted toward the horizon. If frames run slow the 3D picture is drawn a little smaller to keep the game smooth.</p>
     <details class="how"><summary>The keys</summary>
     <dl class="keysref">
       <dt>A D</dt><dd>The helm, to port and to starboard</dd><dt>W S</dt><dd>More sail, less sail</dd><dt>Q E</dt><dd>Fire the port or the starboard broadside; Space fires both</dd><dt>R</dt><dd>Change shot: round, double, chain, grape</dd>
@@ -3987,9 +3987,9 @@ function render(dt){
       if (s.x < -.05) s.x += 1.1; if (s.x > 1.05) s.x -= 1.1; if (s.y < -.05) s.y += 1.1; if (s.y > 1.05) s.y -= 1.1;
       const sx = s.x*vw, sy = s.y*vh; cx.beginPath(); cx.moveTo(sx, sy); cx.lineTo(sx - wc*s.l, sy - wn*s.l); cx.stroke(); } }
   const dk = darkness(), wk = weather.k, sun = sunAt();
-  if (weather.kind === 'rain' || weather.kind === 'storm'){ cx.fillStyle = 'rgba(8,18,28,' + ((weather.kind === 'storm' ? (weather.hur ? .5 : .34) : .2)*wk).toFixed(3) + ')'; cx.fillRect(0, 0, vw, vh); }
-  if (Math.abs(sun) < .3 && dk < .5){ cx.fillStyle = 'rgba(255,140,60,' + ((.3 - Math.abs(sun))*.4).toFixed(3) + ')'; cx.fillRect(0, 0, vw, vh); }
-  if (dk > .01){ cx.fillStyle = 'rgba(4,10,38,' + dk.toFixed(3) + ')'; cx.fillRect(0, 0, vw, vh);
+  if (!on3 && (weather.kind === 'rain' || weather.kind === 'storm')){ cx.fillStyle = 'rgba(8,18,28,' + ((weather.kind === 'storm' ? (weather.hur ? .5 : .34) : .2)*wk).toFixed(3) + ')'; cx.fillRect(0, 0, vw, vh); }
+  if (!on3 && Math.abs(sun) < .3 && dk < .5){ cx.fillStyle = 'rgba(255,140,60,' + ((.3 - Math.abs(sun))*.4).toFixed(3) + ')'; cx.fillRect(0, 0, vw, vh); }
+  if (!on3 && dk > .01){ cx.fillStyle = 'rgba(4,10,38,' + dk.toFixed(3) + ')'; cx.fillRect(0, 0, vw, vh);
     if (weather.kind === 'clear' && dk > .3){ const mg = cx.createLinearGradient(vw*.3, 0, vw*.7, vh*.25);
       mg.addColorStop(0, 'rgba(205,220,255,0)'); mg.addColorStop(.5, 'rgba(205,220,255,' + (dk*.12).toFixed(3) + ')');
       mg.addColorStop(1, 'rgba(205,220,255,0)'); cx.fillStyle = mg; cx.fillRect(0, 0, vw, vh);
@@ -4008,7 +4008,7 @@ function render(dt){
         if (q.spec.sz >= 2 && !q.spec.land){ const fl = Math.max(0, Math.sin(time*1.3 + q.x*.01));
         glow(q.x + (q.ox - q.x)*.25, q.y + (q.oy - q.y)*.25, 26 + 30*fl, .35 + .5*fl); } /* the harbour light */ }
     cx.restore(); }
-  if (weather.kind === 'fog' && wk > 0){ cx.fillStyle = 'rgba(196,206,206,' + (.42*wk).toFixed(3) + ')'; cx.fillRect(0, 0, vw, vh);
+  if (!on3 && weather.kind === 'fog' && wk > 0){ cx.fillStyle = 'rgba(196,206,206,' + (.42*wk).toFixed(3) + ')'; cx.fillRect(0, 0, vw, vh);
     for (let i = 0; i < 7; i++){ const fx = ((h1(i*7.1)*vw*1.4 + time*(8 + i*3)) % (vw*1.4)) - vw*.2, fy = h1(i*3.3 + 1)*vh, r = 180 + h1(i)*220;
       const g = cx.createRadialGradient(fx, fy, 0, fx, fy, r); g.addColorStop(0, 'rgba(225,232,232,' + (.3*wk).toFixed(3) + ')');
         g.addColorStop(1, 'rgba(225,232,232,0)'); cx.fillStyle = g; cx.fillRect(fx - r, fy - r, r*2, r*2); } }
@@ -4490,12 +4490,12 @@ function init3(){ if (g3) return true; if (g3Failed || !window.THREE) return fal
     const noise = new T.DataTexture(nd, N, N, T.RGBAFormat); noise.wrapS = noise.wrapT = T.RepeatWrapping; noise.magFilter = T.LinearFilter; noise.minFilter = T.LinearMipmapLinearFilter; noise.generateMipmaps = true; noise.needsUpdate = true;
     const LF = landField3(T, nd);
     const U = { uField: { value: LF.tex }, uNoiseH: { value: LF.nh }, uWorld: { value: LF.world }, uLat: { value: new T.Vector3(LAT1, DEG, 0) }, uSeason: { value: 0 }, uIce: { value: 0 }, uOrg: { value: new T.Vector2() }, uE: { value: 1 }, uT: { value: 0 }, uSun: { value: new T.Vector3(0, 1, 0) }, uSunCol: { value: new T.Vector3(1, 1, 1) }, uZen: { value: new T.Vector3() }, uHor: { value: new T.Vector3() }, uDeep: { value: new T.Vector3() }, uScat: { value: new T.Vector3() },
-      uW: { value: WAVES3.map(w => new T.Vector4(w.dx, w.dy, w.k, w.om)) }, uAmp: { value: WAVES3.map(() => 0) }, uWd: { value: new T.Vector2(1, 0) }, uCap: { value: 0 }, uPix: { value: .001 }, uD: { value: 1000 }, uGrey: { value: 0 },
+      uW: { value: WAVES3.map(w => new T.Vector4(w.dx, w.dy, w.k, w.om)) }, uAmp: { value: WAVES3.map(() => 0) }, uWd: { value: new T.Vector2(1, 0) }, uCap: { value: 0 }, uPix: { value: .001 }, uD: { value: 1000 }, uGrey: { value: 0 }, uDark: { value: 0 }, uFog: { value: 0 }, uHazeK: { value: 1 }, uFogCol: { value: new T.Vector3(.75, .78, .8) }, uBank: { value: 0 }, uStars: { value: 0 }, uHur: { value: new T.Vector4(0, 0, 1, 0) }, uFlash: { value: 0 }, uWallA: { value: 0 },
       uFlat: { value: flatTex }, uNoise: { value: noise }, uRect: { value: new T.Vector3(0, 0, 1) } };
-    const SKY = 'uniform vec3 uSun,uSunCol,uZen,uHor; uniform float uGrey; vec3 sky(vec3 d){ float t=max(d.y,0.); vec3 c=mix(uHor,uZen,pow(t,.5)); float s=max(dot(d,uSun),0.); c+=uSunCol*(1.-uGrey)*(pow(s,700.)*10.+pow(s,22.)*.3+pow(s,4.)*.1); return c; } vec3 tone(vec3 c){ c=1.-exp(-c*1.35); return pow(c,vec3(1./2.2)); }';
+    const SKY = 'uniform vec3 uSun,uSunCol,uZen,uHor,uFogCol; uniform float uGrey,uDark,uFog,uHazeK,uD; vec3 sky(vec3 d){ float t=max(d.y,0.); vec3 c=mix(uHor,uZen,pow(t,.5)); float s=max(dot(d,uSun),0.); c+=uSunCol*(1.-uGrey)*(pow(s,700.)*10.+pow(s,22.)*.3+pow(s,4.)*.1); return c; } vec3 tone(vec3 c){ c=1.-exp(-c*1.35); return pow(c,vec3(1./2.2)); } vec3 air(vec3 col,float dist,vec3 v){ col=mix(col,vec3(.016,.039,.149),uDark); float hz=1.-exp(-pow(max(0.,dist-uD*1.25*uHazeK)/(uD*2.6*uHazeK),2.)); hz=max(hz,uFog*(.36+.64*smoothstep(.5,2.1,dist/uD))); return mix(col,mix(tone(sky(normalize(vec3(-v.x,.015,-v.z)))),uFogCol,uFog),hz); }';
     const sea = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI/2), new T.ShaderMaterial({ uniforms: U, depthTest: false, depthWrite: false,
       vertexShader: 'varying vec3 vP; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
-      fragmentShader: 'precision highp float; uniform float uT,uCap,uPix,uD; uniform vec4 uW[12]; uniform float uAmp[12]; uniform vec2 uWd; uniform vec3 uDeep,uScat,uRect,uLat; uniform float uIce; uniform sampler2D uFlat,uNoise,uField; uniform vec2 uWorld; varying vec3 vP;' + SKY + `
+      fragmentShader: 'precision highp float; uniform float uT,uCap,uPix; uniform vec4 uHur; uniform vec4 uW[12]; uniform float uAmp[12]; uniform vec2 uWd; uniform vec3 uDeep,uScat,uRect,uLat; uniform float uIce; uniform sampler2D uFlat,uNoise,uField; uniform vec2 uWorld; varying vec3 vP;' + SKY + `
         void main(){ vec2 q=vP.xz; vec3 tv=cameraPosition-vP; float dist=length(tv); vec3 v=tv/dist; float px=dist*uPix/max(v.y,.12); vec2 g=vec2(0.); float h=0.;
           for(int i=0;i<12;i++){ float ph=dot(uW[i].xy,q)*uW[i].z-uW[i].w*uT; float a=uAmp[i]*clamp(6.2832/(uW[i].z*px*5.)-.2,0.,1.); h+=a*sin(ph); g+=uW[i].xy*a*uW[i].z*cos(ph); }
           vec3 n1=texture2D(uNoise,q*.0034+uWd*uT*.004).rgb, n2=texture2D(uNoise,q*.0105-uWd.yx*uT*.006+.37).rgb, n3=texture2D(uNoise,q*.031+uWd*uT*.016+.71).rgb;
@@ -4503,31 +4503,42 @@ function init3(){ if (g3) return true; if (g3Failed || !window.THREE) return fal
           vec3 n=normalize(vec3(-g.x,1.,-g.y)); float fr=.02+.98*pow(1.-max(dot(n,v),0.),5.); vec3 r=reflect(-v,n); r.y=abs(r.y);
           float big=texture2D(uNoise,q*.00042+.2).b; vec3 body=mix(uDeep,uScat,clamp(h*.07+.26+(big-.5)*.22,0.,1.));
           vec2 fd=texture2D(uField,q/uWorld).rg; float sd=fd.g*1020., wet=step(0.,q.x)*step(q.x,uWorld.x)*step(0.,q.y)*step(q.y,uWorld.y)*step(fd.r,.003), dayl=.45+.55*clamp(uSun.y*2.5+.15,0.,1.);
-          body=mix(body,mix(vec3(.04,.4,.4),vec3(.3,.52,.42),smoothstep(46.,0.,sd)),(1.-smoothstep(0.,300.,sd))*wet*.7);
+          body=mix(body,mix(vec3(.04,.4,.4),vec3(.3,.52,.42),(1.-smoothstep(0.,46.,sd))),(1.-smoothstep(0.,300.,sd))*wet*.7);
+          float hur=uHur.w*(1.-smoothstep(uHur.z*.6,uHur.z*1.2,length(q-uHur.xy))); body*=1.-.5*hur;
           float lit=1.-dot(g,normalize(uSun.xz+vec2(.001,.35)))*3.; body*=clamp(lit,.45,1.9)*(.45+.55*clamp(uSun.y*2.5+.15,0.,1.)+.25*uGrey);
           vec3 col=mix(body,sky(r),fr);
-          float cap=smoothstep(.62,.9,h*.3+(n2.b-.5)*.9+(n3.b-.5)*.5+uCap*.75)*smoothstep(.08,.3,uCap)*clamp(1.5/px,0.,1.); col=mix(col,vec3(.9,.93,.92)*(.4+.75*max(uSun.y,0.)),cap*.85);
+          float cap=smoothstep(.62,.9,h*.3+(n2.b-.5)*.9+(n3.b-.5)*.5+uCap*.75+hur*.3)*smoothstep(.08,.3,uCap+hur)*clamp(1.5/px,0.,1.); col=mix(col,vec3(.9,.93,.92)*(.4+.75*max(uSun.y,0.)),cap*.85);
           vec2 uv=(q-uRect.xy)/uRect.z; float e=0.; if(uv.x>0.&&uv.x<1.&&uv.y>0.&&uv.y<1.) e=smoothstep(0.,.025,min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y)));
-          float surf=smoothstep(40.,6.,sd)*wet*(1.-e)*(.4+.6*sin(sd*.28-uT*1.5+n2.r*9.)); col=mix(col,vec3(.9,.93,.92)*dayl,clamp(surf,0.,1.)*.8);
-          float lat=uLat.x-q.y/uLat.y, ice=uIce*smoothstep(44.,44.8,lat)*wet*smoothstep(.5,.6,n1.b*.5+n2.b*.5+.34*smoothstep(520.,60.,sd)-.12); col=mix(col,vec3(.84,.89,.93)*(.55+.5*max(uSun.y,0.)),ice*.92);
+          float surf=(1.-smoothstep(6.,40.,sd))*wet*(1.-e)*(.4+.6*sin(sd*.28-uT*1.5+n2.r*9.)); col=mix(col,vec3(.9,.93,.92)*dayl,clamp(surf,0.,1.)*.8);
+          float lat=uLat.x-q.y/uLat.y, ice=uIce*smoothstep(44.,44.8,lat)*wet*smoothstep(.5,.6,n1.b*.5+n2.b*.5+.34*(1.-smoothstep(60.,520.,sd))-.12); col=mix(col,vec3(.84,.89,.93)*(.55+.5*max(uSun.y,0.)),ice*.92);
           col=tone(col);
           if(e>0.){ vec4 f=texture2D(uFlat,vec2(uv.x,1.-uv.y)); col=mix(col,f.rgb,f.a*e); }
-          float hz=1.-exp(-pow(max(0.,dist-uD*1.25)/(uD*2.6),2.)); col=mix(col,tone(sky(normalize(vec3(-v.x,.015,-v.z)))),hz);
+          col=air(col,dist,v);
           gl_FragColor=vec4(col,1.); }` }));
     const dome = new T.Mesh(new T.SphereGeometry(1, 32, 16), new T.ShaderMaterial({ uniforms: U, side: T.BackSide, depthTest: false, depthWrite: false, vertexShader: 'varying vec3 vD; void main(){ vD=position; gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.); }',
-      fragmentShader: 'precision highp float; uniform sampler2D uNoise; uniform float uT; uniform vec2 uWd; varying vec3 vD;' + SKY + ` void main(){ vec3 d=normalize(vD); d.y=max(d.y,0.); vec3 c=sky(d); vec2 p=d.xz/(d.y+.1)*.11+uWd*uT*.0015; float cl=smoothstep(.5-uGrey*.3,.74,texture2D(uNoise,p).r*.6+texture2D(uNoise,p*2.7+.3).g*.4)*smoothstep(0.,.2,d.y);
-          c=mix(c,mix(uHor,vec3(1.),.45-uGrey*.25)+uSunCol*.2*max(dot(d,uSun),0.),cl*(.5+.4*uGrey)); gl_FragColor=vec4(tone(c),1.); }` }));
+      fragmentShader: 'precision highp float; uniform sampler2D uNoise; uniform float uT,uBank,uStars; uniform vec2 uWd; varying vec3 vD;' + SKY + ` void main(){ vec3 d=normalize(vD); d.y=max(d.y,0.); vec3 c=sky(d); vec2 p=d.xz/(d.y+.1)*.11+uWd*uT*.0015; float cl=smoothstep(.5-uGrey*.3,.74,texture2D(uNoise,p).r*.6+texture2D(uNoise,p*2.7+.3).g*.4)*smoothstep(0.,.2,d.y);
+          c=mix(c,mix(uHor,vec3(1.),.45-uGrey*.25)+uSunCol*.2*max(dot(d,uSun),0.),cl*(.5+.4*uGrey));
+          vec3 sd=floor(d*230.); float st=step(.9988,fract(sin(dot(sd,vec3(12.9898,78.233,37.719)))*43758.5453))*uStars*smoothstep(.03,.3,d.y)*(1.-cl); c+=vec3(st*.9);
+          float bank=uBank*(1.-smoothstep(0.,.36,d.y))*smoothstep(-.3,.6,dot(normalize(d.xz+vec2(1e-4)),-uWd)); c=mix(c,mix(uHor,vec3(.2,.22,.25),.75),bank);
+          gl_FragColor=vec4(mix(tone(c),uFogCol,uFog*.9),1.); }` }));
+    /* a hurricane stands on the sea as a wall of cloud */
+    const wall = new T.Mesh(new T.CylinderGeometry(1, 1, 1, 56, 1, true), new T.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, side: T.DoubleSide, vertexShader: 'varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.); }',
+      fragmentShader: 'precision highp float; uniform sampler2D uNoise; uniform float uT,uFlash,uWallA,uDark; varying vec2 vU; void main(){ float n=texture2D(uNoise,vec2(vU.x*3.+uT*.012,vU.y*.7-uT*.004)).r*.6+texture2D(uNoise,vec2(vU.x*9.-uT*.02,vU.y*2.)).g*.4; float a=(1.-smoothstep(.5,1.,vU.y))*smoothstep(0.,.05,vU.y)*(.7+.3*n); vec3 c=mix(vec3(.12,.14,.18),vec3(.4,.42,.46),n*smoothstep(.15,1.,vU.y))+uFlash*vec3(.45); c=mix(c,vec3(.016,.039,.149),uDark*.8); gl_FragColor=vec4(c,a*.95*uWallA); }' }));
+    wall.frustumCulled = false; wall.renderOrder = 4; wall.visible = false; scene.add(wall);
     dome.renderOrder = -2; sea.renderOrder = -1; /* sky, then sea, then everything that stands on it */ dome.frustumCulled = sea.frustumCulled = false; scene.add(dome, sea);
     const land = land3Init(T, U, SKY); scene.add(land);
-    g3 = { T, renderer, scene, camera, U, sea, dome, land: LF, landMesh: land, flatC, flatX, flatTex, FLAT, rect: { x: 0, y: 0, s: 1 }, d: 1000, wdir: null, v: new T.Vector3(), fails: 0 };
+    scene.fog = new T.Fog(0x8fa6b4, 1000, 9000);
+    g3 = { T, renderer, scene, camera, U, sea, dome, wall, win: 0, winN: 0, good: 0, ups: 0, land: LF, landMesh: land, flatC, flatX, flatTex, FLAT, rect: { x: 0, y: 0, s: 1 }, d: 1000, wdir: null, v: new T.Vector3(), fails: 0 };
     el.addEventListener('webglcontextlost', e => { e.preventDefault(); g3Failed = true; setGfx(false); say('The 3D view was lost, so the game has gone back to its 2D drawing.'); });
     ships3Init(); size3(); return true;
   } catch (e){ g3 = null; g3Failed = true; return false; } }
-let g3res = 1; /* tests draw the 3D sea coarsely: the test browser has no graphics card */
+let g3res = 1, g3auto = location.hash !== '#test'; /* tests set the size themselves: the test browser has no graphics card */
+function govern3(ms, res, good, ups){ /* one window of frames: slower than about 38 a second, draw smaller; three good windows running, try larger, twice at most */
+  if (ms > 26) return [Math.max(.5, +(res - .15).toFixed(2)), 0, ups]; if (ms < 19 && res < 1){ if (good >= 2 && ups < 2) return [Math.min(1, +(res + .15).toFixed(2)), 0, ups + 1]; return [res, good + 1, ups]; } return [res, 0, ups]; }
 function size3(){ if (!g3) return; g3.renderer.setPixelRatio(dpr*g3res); g3.renderer.setSize(vw, vh, false); g3.camera.aspect = vw/Math.max(1, vh); g3.camera.updateProjectionMatrix(); }
 function setGfx(on, quiet){ gfxWant = !!on; if (gfxWant && deck && !init3()){ gfxWant = false; if (!quiet) say('This browser cannot show the 3D view, so the game keeps its 2D drawing.'); }
   gfx3 = gfxWant && deck && !!g3; $('sea3d').hidden = !gfx3; document.body.classList.toggle('gfx3', gfx3); if (!gfx3){ tilt = 0; } else { size3(); tiltGoal = zoomTilt ? TILT*sm3(1.05, 1.75, zoomMul) : tiltGoal; }
-  const b = $('gfxBtn'); b.textContent = 'Graphics: ' + (gfx3 ? '3D (stage 4 of 5)' : '2D'); b.setAttribute('aria-pressed', String(gfx3)); if (!quiet) store('gfx', gfxWant ? '3d' : '2d'); tiltSync(); if (state === 'port' && curPort && !$('port').hidden) renderPort(); }
+  const b = $('gfxBtn'); b.textContent = 'Graphics: ' + (gfx3 ? '3D' : '2D'); b.setAttribute('aria-pressed', String(gfx3)); if (!quiet) store('gfx', gfxWant ? '3d' : '2d'); tiltSync(); if (state === 'port' && curPort && !$('port').hidden) renderPort(); }
 function setZoomTilt(on, quiet){ zoomTilt = !!on; const b = $('ztBtn'); b.textContent = 'Zoom tilts the view: ' + (zoomTilt ? 'on' : 'off'); b.setAttribute('aria-pressed', String(zoomTilt)); if (!quiet) store('ztilt', zoomTilt ? '1' : '0'); }
 function tiltSync(){ const b = $('tiltBtn'); b.setAttribute('aria-pressed', String(tiltGoal > .05)); b.textContent = tiltGoal > .05 ? 'Tilted' : 'From above'; }
 function toggleTilt(){ if (!gfx3){ say(deck ? 'The tilted view needs the 3D sea. Turn it on in the log book, under On deck.' : 'The tilted view is for wide screens.'); return; } tiltGoal = tiltGoal > .05 ? 0 : TILT; tiltSync(); }
@@ -4541,22 +4552,31 @@ function s2w(sx, sy, cap){ /* a point on the screen, to the place on the sea ben
 function w2s(x, y){ if (!gfx3 || !g3 || tilt < .002 && !g3.port) return [(x - camNow.x)*scale + vw/2, (y - camNow.y)*scale + vh/2, true];
   const v = g3.v.set(x, 0, y).project(g3.camera); return [(v.x + 1)/2*vw, (1 - v.y)/2*vh, v.z < 1 && v.z > -1]; }
 function begin3(camX, camY){ /* aim the camera, find the patch of sea in view, and turn the 2D drawing onto the flat sheet that covers it */
-  const now = performance.now(), rdt = Math.min(.1, (now - realLast)/1000 || 0); realLast = now; tilt += (tiltGoal - tilt)*Math.min(1, rdt*4.5); if (Math.abs(tiltGoal - tilt) < .001) tilt = tiltGoal;
+  const now = performance.now(), rdt = Math.min(.1, (now - realLast)/1000 || 0); realLast = now;
+  if (g3auto && !document.hidden && rdt > 0){ g3.win += rdt*1000; if (++g3.winN >= 90){ const r = govern3(g3.win/g3.winN, g3res, g3.good, g3.ups); g3.win = g3.winN = 0; g3.good = r[1]; g3.ups = r[2]; if (r[0] !== g3res){ g3res = r[0]; size3(); } } } tilt += (tiltGoal - tilt)*Math.min(1, rdt*4.5); if (Math.abs(tiltGoal - tilt) < .001) tilt = tiltGoal;
   if (state === 'port' && curPort) camPort3(curPort); else { if (g3.port){ g3.port = false; g3.camera.clearViewOffset(); g3.camera.aspect = vw/Math.max(1, vh); } cam3(camX, camY); } let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const p2 of [[0, 0], [vw, 0], [0, vh], [vw, vh], [vw/2, 0]]){ const w = s2w(p2[0], p2[1], 3.3); x0 = Math.min(x0, w[0]); x1 = Math.max(x1, w[0]); y0 = Math.min(y0, w[1]); y1 = Math.max(y1, w[1]); }
   const s = Math.min(Math.max(x1 - x0, y1 - y0)*1.03, Math.max(vw, vh)/scale*4), R = g3.rect; R.s = s; R.x = (x0 + x1)/2 - s/2; R.y = y1 + s*.015 - s; /* a square, its southern edge just below the foot of the screen */
   mainCx = cx; cx = g3.flatX; cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, g3.FLAT, g3.FLAT); return g3.FLAT/s; }
 function end3(){ /* back to the screen; then the sea and sky are drawn beneath it */
   cx = mainCx; mainCx = null; scale = baseScale*zoomMul; const U = g3.U, T = g3.T; g3.flatTex.needsUpdate = true; U.uT.value = time; U.uRect.value.set(g3.rect.x, g3.rect.y, g3.rect.s); U.uD.value = g3.d; U.uPix.value = 2*Math.tan(FOV3*Math.PI/360)/Math.max(1, vh*dpr);
-  const hr = (clock/DAY*24 + 8) % 24, sa = sunAt(), az = (hr - 13)/24*TAU, ce = Math.sqrt(Math.max(0, 1 - sa*sa)), day = sm3(-.02, .38, sa), up = sm3(-.14, .04, sa), wk = weather.kind === 'clear' ? 0 : weather.k*(weather.kind === 'fog' ? .8 : weather.kind === 'storm' ? 1 : .6);
-  U.uSun.value.set(-Math.sin(az)*ce, Math.max(sa, .05), .5*ce).normalize(); const L = (a, b, t, o) => o.set(mix3(a[0], b[0], t), mix3(a[1], b[1], t), mix3(a[2], b[2], t)), G = (o, g, t) => o.set(mix3(o.x, g, t), mix3(o.y, g*1.03, t), mix3(o.z, g*1.06, t));
-  L([1, .34, .1], [1, .93, .8], day, U.uSunCol.value).multiplyScalar(up*(1 - .85*wk)); G(L([.07, .1, .2], [.1, .3, .62], day, U.uZen.value), .32, wk); G(L([.75, .3, .12], [.62, .76, .86], day, U.uHor.value), .5, wk);
-  G(L([.006, .03, .06], [.008, .075, .15], day, U.uDeep.value), .05, wk*.6); G(L([.03, .11, .13], [.03, .34, .36], day, U.uScat.value), .14, wk*.6); U.uGrey.value = wk;
+  const hr = (clock/DAY*24 + 8) % 24, sa = sunAt(), az = (hr - 13)/24*TAU, ce = Math.sqrt(Math.max(0, 1 - sa*sa)), day = sm3(-.02, .38, sa), up = sm3(-.14, .04, sa), nt = sm3(.04, -.22, sa), wet = weather.kind === 'rain' || weather.kind === 'storm' ? weather.k : 0, fog = weather.kind === 'fog' ? weather.k*.92 : weather.hur ? .25*weather.k : 0,
+    wk = weather.kind === 'clear' ? 0 : weather.k*(weather.kind === 'fog' ? .8 : weather.kind === 'storm' ? 1 : .6), L = (a, b, t, o) => o.set(mix3(a[0], b[0], t), mix3(a[1], b[1], t), mix3(a[2], b[2], t)), G = (o, g, t) => o.set(mix3(o.x, g, t), mix3(o.y, g*1.03, t), mix3(o.z, g*1.06, t)), N = (o, a, t) => o.set(mix3(o.x, a[0], t), mix3(o.y, a[1], t), mix3(o.z, a[2], t));
+  /* by day the sun; by night the moon stands opposite it, and the stars come out */
+  if (nt > .5) U.uSun.value.set(Math.sin(az)*ce*.7, Math.max(.3, -sa*.85), -.45).normalize(); else U.uSun.value.set(-Math.sin(az)*ce, Math.max(sa, .05), .5*ce).normalize();
+  L([1, .34, .1], [1, .93, .8], day, U.uSunCol.value).multiplyScalar(up*(1 - .85*wk)); if (nt > .5) U.uSunCol.value.set(.5, .56, .72).multiplyScalar(.26*(nt - .5)*2*(1 - .8*wk));
+  N(G(L([.07, .1, .2], [.1, .3, .62], day, U.uZen.value), .32, wk), [.006, .01, .035], nt); N(G(L([.75, .3, .12], [.62, .76, .86], day, U.uHor.value), .5, wk), [.02, .035, .08], nt);
+  N(G(L([.006, .03, .06], [.008, .075, .15], day, U.uDeep.value), .05, wk*.6), [.002, .008, .02], nt); N(G(L([.03, .11, .13], [.03, .34, .36], day, U.uScat.value), .14, wk*.6), [.008, .03, .05], nt); U.uGrey.value = wk;
+  U.uDark.value = darkness()*.62 + (weather.kind === 'storm' ? (weather.hur ? .3 : .2)*weather.k : weather.kind === 'rain' ? .1*weather.k : 0); U.uFog.value = fog; U.uHazeK.value = 1 - .5*wet; U.uStars.value = nt*(1 - wk); U.uBank.value = weather.kind !== 'clear' ? 1 - weather.k : hurr && !hurr.stage ? .8 : 0; U.uFlash.value = flash;
+  { const f = U.uFogCol.value; L([.6, .54, .5], [.76, .79, .8], day, f); N(f, [.09, .11, .16], nt); const hc = [0, 0, 0].map((_, i) => Math.pow(1 - Math.exp(-[U.uHor.value.x, U.uHor.value.y, U.uHor.value.z][i]*1.35), 1/2.2)), fg = g3.scene.fog, dkv = U.uDark.value;
+    fg.color.setRGB(mix3(mix3(hc[0], f.x, fog), .016, dkv*.5), mix3(mix3(hc[1], f.y, fog), .039, dkv*.5), mix3(mix3(hc[2], f.z, fog), .149, dkv*.5)).convertSRGBToLinear(); fg.near = mix3(1.25*U.uHazeK.value, -.75, fog)*g3.d; fg.far = mix3(6.2*U.uHazeK.value, 2.6, fog)*g3.d; }
+  if (hurr){ const dh = Math.hypot(hurr.x - g3.fx, hurr.y - g3.fz), R = 1250; U.uHur.value.set(hurr.x, hurr.y, R, 1); g3.wall.visible = dh > R*.92 && dh < g3.d*30; g3.wall.position.set(hurr.x, 520, hurr.y); g3.wall.scale.set(R, 1040, R); U.uWallA.value = sm3(.08, .5, Math.max(tilt, g3.port ? 1 : 0)); } else { U.uHur.value.w = 0; g3.wall.visible = false; }
   if (g3.wdir == null) g3.wdir = wind.dir; g3.wdir += angd(wind.dir, g3.wdir)*.02; const ws = clamp(wind.str*windMul()*(weather.hur ? 1 + weather.k : 1), .25, 3.2); U.uWd.value.set(Math.cos(g3.wdir), Math.sin(g3.wdir)); U.uCap.value = clamp((ws - .85)/1.6, 0, 1);
   WAVES3.forEach((w, i) => { const c = Math.max(0, Math.cos(w.a - g3.wdir)); U.uAmp.value[i] = .0115*w.l*c*c*c*(.45 + .55*ws); });
   const c = g3.camera, far = g3.d*300; g3.sea.position.set(c.position.x, 0, c.position.z); g3.sea.scale.set(far, 1, far); g3.dome.position.copy(c.position); g3.dome.scale.setScalar(g3.d*200);
   U.uOrg.value.set(Math.round(g3.fx/16)*16, Math.round(g3.fz/16)*16); U.uE.value = g3.d*13; U.uSeason.value = seasonNow; U.uIce.value = winter() ? 1 : 0;
-  const dkn = 1 - darkness()*.55; g3.sun.position.copy(U.uSun.value).multiplyScalar(1000); g3.sun.color.setRGB(mix3(1, 1, day), mix3(.62, .96, day), mix3(.36, .88, day)); g3.sun.intensity = up*(1 - .7*wk)*.62*dkn; g3.hemi.intensity = (.34 + .16*day + .14*wk)*dkn; g3.hemi.color.setRGB(mix3(.75, .78, day), mix3(.62, .86, day), mix3(.6, .95, day));
-  S3.pts.n = S3.glow.n = 0; sync3(g3.rect.x, g3.rect.y, g3.rect.x + g3.rect.s, g3.rect.y + g3.rect.s); towns3(); fx3();
+  g3.sun.position.copy(U.uSun.value).multiplyScalar(1000); if (nt > .5) g3.sun.color.setRGB(.6, .68, .9); else g3.sun.color.setRGB(1, mix3(.62, .96, day), mix3(.36, .88, day)); g3.sun.intensity = nt > .5 ? .2*(nt - .5)*2*(1 - .7*wk) : up*(1 - .7*wk)*.62;
+  g3.hemi.intensity = (.34 + .16*day + .14*wk)*(1 - .7*nt)*(1 - .35*(U.uDark.value - darkness()*.62)/.3); g3.hemi.color.setRGB(mix3(mix3(.75, .78, day), .4, nt), mix3(mix3(.62, .86, day), .5, nt), mix3(mix3(.6, .95, day), .8, nt));
+  g3.pxk = vh/(2*Math.tan(FOV3*Math.PI/360)); S3.pts.n = S3.glow.n = 0; sync3(g3.rect.x, g3.rect.y, g3.rect.x + g3.rect.s, g3.rect.y + g3.rect.s); towns3(); fx3();
   for (const P of [S3.pts, S3.glow]){ const G = P.o.geometry; G.attributes.position.needsUpdate = G.attributes.aSize.needsUpdate = G.attributes.aCol.needsUpdate = true; G.setDrawRange(0, P.n); P.o.material.uniforms.uPS.value = vh*dpr*g3res/(2*Math.tan(FOV3*Math.PI/360)); }
   if (!chartOpen) g3.renderer.render(g3.scene, c); portTags3(); tags3(); if (state === 'port' && curPort && ashore3) plaques3(); }
 const mix3 = (a, b, t) => a + (b - a)*t;
@@ -4684,24 +4704,25 @@ function sync3(x0, y0, x1, y1){ /* every ship in sight takes her place, trim and
     const fade = s.sinking != null ? clamp(s.sinking/2.6, 0, 1) : 1, w = seaH3(s.x, s.y), ch = Math.cos(s.h), sh = Math.sin(s.h), pitch = (w[1]*ch + w[2]*sh), roll = (-w[1]*sh + w[2]*ch);
     g.position.set(s.x, w[0]*.45 - (1 - fade)*C.R0*1.5, s.y); g.rotation.set((s.heel || 0)*.15 + roll*.5 + (1 - fade)*.5, -s.h, -pitch*.4 + (1 - fade)*.3);
     const lvl = s.sails <= 8 ? 2 : s.sails < 45 ? 1 : 0, set = lvl === 2 || s.sinking != null && fade < .5 ? 0 : s.surrendered ? 0 : s.sail <= 0 ? 0 : s.sail < 1 ? 1 : 2, tier = s.sails > 84 ? 0 : s.sails > 45 ? 1 : 2, fa = angd(wind.dir, s.h), lee = Math.sin(fa) >= 0 ? 1 : -1, pol = s.pol == null ? 1 : s.pol, mat = sailMat3(s.t.sailC, tier);
-    v.spars.forEach((q, i) => { q.visible = i === lvl; }); v.lines.visible = lvl === 0; const nd = Math.min(8, Math.floor((1 - s.hull/s.maxHull)*9)); v.dmg.visible = nd > 0; if (nd > 0 && v.dmg.geometry !== C.dmg[nd]) v.dmg.geometry = C.dmg[nd];
+    const cp = g3.camera.position, px = s.t.len/Math.hypot(s.x - cp.x, cp.y, s.y - cp.z)*g3.pxk, lod = px < 24 ? 2 : px < 50 ? 1 : 0; /* a ship small on the screen is drawn more simply */
+    v.spars.forEach((q, i) => { q.visible = i === lvl; }); v.lines.visible = lvl === 0 && lod === 0; const nd = Math.min(8, Math.floor((1 - s.hull/s.maxHull)*9)); v.dmg.visible = nd > 0 && lod < 2; if (nd > 0 && v.dmg.geometry !== C.dmg[nd]) v.dmg.geometry = C.dmg[nd];
     v.fa.visible = set > 0; if (set > 0){ const fg = set === 2 ? C.faF : C.faB; if (v.fa.geometry !== fg) v.fa.geometry = fg; v.fa.material = mat; v.fa.scale.z = lee*(.35 + .65*pol); }
     const mainI = v.rigs.length === 3 ? 1 : v.rigs.length - 1;
     v.rigs.forEach((r, i) => { const gone = lvl === 2, cut = lvl === 1 && i === mainI; r.pv.visible = !gone; if (gone) return;
       if (r.gaff){ r.pv.rotation.y = lee*(.16 + 1.1*(1 - Math.min(1, Math.abs(fa)/2.4))); r.top.visible = set > 0; r.top.material = mat; r.top.scale.z = lee*(.3 + .7*pol); r.fl.visible = set === 0; return; }
-      r.pv.rotation.y = -clamp(fa*.5, -.6, .6); const bel = .3 + .7*pol; r.yu.visible = !cut; r.fl.visible = set === 0 && !cut; if (r.course){ r.course.visible = set === 2; r.course.material = mat; r.course.scale.x = bel; } r.top.visible = set > 0 && !cut; r.top.material = mat; r.top.scale.x = bel; if (r.tg){ r.tg.visible = set === 2 && !cut; r.tg.material = mat; r.tg.scale.x = bel; } });
+      r.pv.rotation.y = -clamp(fa*.5, -.6, .6); const bel = .3 + .7*pol; r.yu.visible = !cut && lod < 2; r.yl.visible = lod < 2; r.fl.visible = set === 0 && !cut && lod < 2; if (r.course){ r.course.visible = set === 2; r.course.material = mat; r.course.scale.x = bel; } r.top.visible = set > 0 && !cut; r.top.material = mat; r.top.scale.x = bel; if (r.tg){ r.tg.visible = set === 2 && !cut; r.tg.material = mat; r.tg.scale.x = bel; } });
     const fk = s.surrendered ? 'white' : s.released ? 'grey' : s.owner === 'player' ? (marque || 'plain') : s.nation || (s.t.skull ? 'pirate' : 'plain'); if (fk !== v.fk){ v.fk = fk; v.flag.material = flagMat3(fk); } const fs = C.k*(s.surrendered ? 5.6 : 4.2); v.flag.scale.set(fs*1.5, fs, fs*1.5); v.flag.rotation.y = -fa; v.flag.visible = s.sinking == null || fade > .4;
     if (darkness() > .25 && s.sinking == null){ const c = Math.cos(-s.h), n = Math.sin(-s.h), lx = C.lamp[0]; put3(S3.glow, s.x + ch*lx, C.lamp[1], s.y + sh*lx, 16*C.k, 1, .78, .4, .55); put3(S3.glow, s.x + ch*lx, C.lamp[1], s.y + sh*lx, 3*C.k, 1, .9, .6, .9); } }
   for (const [s, v] of S3.views) if (!seen.has(s)){ v.g.visible = false; if (s.sinking != null && s.sinking <= 0 || s !== p && ships.indexOf(s) < 0){ g3.fleet.remove(v.g); S3.views.delete(s); } } }
 function fx3(){ /* shot in the air, smoke, flame and splashes, lifted off the water */ const P = S3.pts, G = S3.glow;
   for (const b of balls){ const u = 1 - b.life/b.life0, ht = Math.sin(Math.PI*clamp(u, 0, 1)); put3(P, b.x, 3 + ht*9, b.y, b.grape ? 2.2 : 3, .04, .04, .04, 2); }
   for (const q of parts){ const t = q.life/q.max;
-    if (q.k === 'smoke'){ const c = q.g/255; put3(P, q.x, 4 + (1 - t)*9, q.y, q.size*(2 - t)*2.3, c, c, c*.97, t*.42); }
+    if (q.k === 'smoke'){ const c = q.g/255*(1 - g3.U.uDark.value*.75); put3(P, q.x, 4 + (1 - t)*9, q.y, q.size*(2 - t)*2.3, c, c, c*.97, t*.42); }
     else if (q.k === 'splash'){ put3(P, q.x, 1 + (1 - t)*7, q.y, (q.size*t + 3)*2, .95, 1, 1, t*.85); put3(P, q.x, .6, q.y, (q.size + (1 - t)*11)*2, .92, .98, .98, t*.3); }
     else if (q.k === 'flash') put3(G, q.x, 5, q.y, q.size*2.2, 1, .8, .45, t);
     else if (q.k === 'boomfx') put3(G, q.x, 6, q.y, q.size*(.35 + 1.25*(1 - t))*2.2, 1, .7, .3, t*.9);
     else if (q.k === 'flame') put3(G, q.x, 5 + (1 - t)*5, q.y, q.size*(.4 + .6*t)*2.4, 1, (110 + 90*t)/255, .16, t*.7); }
-  for (const q of smokes){ const t = q.life/q.max, r = q.size*(1 + (1 - t)*2.1), c = q.dark ? .28 : .86; put3(P, q.x, 9 + (1 - t)*16, q.y, r*2, c, c, c, Math.min(1, (1 - t)*10)*Math.min(1, t*2.4)*(q.dark ? .4 : .34)); } }
+  for (const q of smokes){ const t = q.life/q.max, r = q.size*(1 + (1 - t)*2.1), c = (q.dark ? .28 : .86)*(1 - g3.U.uDark.value*.75); put3(P, q.x, 9 + (1 - t)*16, q.y, r*2, c, c, c, Math.min(1, (1 - t)*10)*Math.min(1, t*2.4)*(q.dark ? .4 : .34)); } }
 function drawShipFlat(s){ /* what a 3D ship leaves on the flat sea: her shadow, her bow wave, and the marks that pick her out */
   const T = s.t, L = T.len, Wd = T.wid, fade = s.sinking != null ? clamp(s.sinking/2.6, 0, 1) : 1, sun = g3.U.uSun.value, k = clamp(.22/Math.max(sun.y, .12), .15, 1.4), ox = -sun.x*k, oy = -sun.z*k, day = clamp(sun.y*3, 0, 1)*(1 - g3.U.uGrey.value*.7);
   for (const v of [[L*.5, Wd*.62, L*.1], [L*.4, L*.3, L*.42]]){ const g = cx.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, 'rgba(2,14,20,' + (.24*fade*day).toFixed(3) + ')'); g.addColorStop(.6, 'rgba(2,14,20,' + (.13*fade*day).toFixed(3) + ')'); g.addColorStop(1, 'rgba(2,14,20,0)');
@@ -4751,16 +4772,16 @@ function hgt3(x, y){ /* the same height, worked out in the script, for whatever 
 function land3Init(T, U, SKY){ const N = 200, geo = new T.PlaneGeometry(2, 2, N, N); geo.rotateX(-Math.PI/2);
   const m = new T.Mesh(geo, new T.ShaderMaterial({ uniforms: U,
     vertexShader: LANDGL + ' uniform vec2 uOrg; uniform float uE; varying vec3 vP; void main(){ vec2 t=position.xz; vec2 q=uOrg+uE*(.07*t+.93*t*t*t); float h=hgt(q); vP=vec3(q.x,h,q.y); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }',
-    fragmentShader: 'precision highp float; uniform vec3 uRect,uLat; uniform float uD,uSeason; uniform sampler2D uFlat; varying vec3 vP;' + SKY + LANDGL + `
+    fragmentShader: 'precision highp float; uniform vec3 uRect,uLat; uniform float uSeason; uniform sampler2D uFlat; varying vec3 vP;' + SKY + LANDGL + `
       void main(){ vec2 q=vP.xz; vec2 f=fieldAt(q); float d=f.r*2040.; vec2 uv=(q-uRect.xy)/uRect.z; float e=0.; vec4 fl=vec4(0.);
         if(uv.x>0.&&uv.x<1.&&uv.y>0.&&uv.y<1.){ e=smoothstep(0.,.03,min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y))); fl=texture2D(uFlat,vec2(uv.x,1.-uv.y)); }
         if(f.r<.003||(e>.5&&fl.a<.5&&d<44.)) discard; /* the field says where land is; close to the shore the painted coast has the last word */
         float ep=14.; vec3 n=normalize(vec3(hgt(q-vec2(ep,0.))-hgt(q+vec2(ep,0.)),2.*ep,hgt(q-vec2(0.,ep))-hgt(q+vec2(0.,ep))));
         float lat=uLat.x-q.y/uLat.y; vec3 veg=mix(vec3(.31,.48,.27),vec3(.18,.31,.22),smoothstep(30.,42.,lat)); if(uSeason>.5&&uSeason<1.5) veg=mix(veg,vec3(.55,.36,.16),smoothstep(37.,43.,lat)*.5);
         vec3 pr=mix(vec3(.87,.81,.63),veg,smoothstep(28.,75.,d)); pr=mix(pr,vec3(.43,.45,.36),smoothstep(120.,260.,vP.y)); if(uSeason>1.5) pr=mix(pr,vec3(.9,.92,.94),smoothstep(39.,43.,lat)*.75);
-        vec3 col=mix(pr,fl.rgb,e*fl.a); float steep=smoothstep(.8,.55,n.y); col=mix(col,vec3(.5,.47,.41),steep*.55);
+        vec3 col=mix(pr,fl.rgb,e*fl.a); float steep=(1.-smoothstep(.55,.8,n.y)); col=mix(col,vec3(.5,.47,.41),steep*.55);
         float lit=(.42+.75*max(dot(n,uSun),0.))/(.42+.75*max(uSun.y,.15)); col*=clamp(mix(1.,lit,.92),.42,1.45);
-        float dist=length(cameraPosition-vP); vec3 v=(cameraPosition-vP)/dist; float hz=1.-exp(-pow(max(0.,dist-uD*1.25)/(uD*2.6),2.)); col=mix(col,tone(sky(normalize(vec3(-v.x,.015,-v.z)))),hz);
+        float dist=length(cameraPosition-vP); vec3 v=(cameraPosition-vP)/dist; col=air(col,dist,v);
         gl_FragColor=vec4(col,1.); }` }));
   m.frustumCulled = false; m.renderOrder = -.5; return m; }
 /* ---------- The 3D layer, stage 4: towns and forts ----------
@@ -4804,7 +4825,8 @@ function buildTown3(q){ const T = THREE; if (!q.b) buildTown(q); const sp = q.sp
 function towns3(){ /* raise the towns that are near enough to see; lamps at night; flags to the wind */ const fx = g3.fx, fz = g3.fz, far = Math.max(2400, g3.d*5), dk = darkness() > .25, c0 = Math.cos, s0 = Math.sin;
   for (const q of ports){ let v = TOWN3.get(q); const near = Math.hypot(q.x - fx, q.y - fz) < far; if (!near){ if (v) v.g.visible = false; continue; }
     if (!v || v.key !== q.nk){ if (v) g3.fleet.remove(v.g); v = buildTown3(q); TOWN3.set(q, v); g3.fleet.add(v.g); } v.g.visible = true; const wa = -(wind.dir - q.ang); for (const f of v.fl) f.rotation.y = wa;
-    if (dk && Math.hypot(q.x - fx, q.y - fz) < g3.d*2.2){ const c = c0(q.ang), n = s0(q.ang); for (const L of v.lights){ const x = q.x + (c*L[0] - n*L[2])*v.sc, y = q.y + (n*L[0] + c*L[2])*v.sc; put3(S3.glow, x, L[1]*v.sc, y, 9, 1, .8, .45, .5); put3(S3.glow, x, L[1]*v.sc, y, 2.2, 1, .92, .65, .9); } } } }
+    if (dk && Math.hypot(q.x - fx, q.y - fz) < g3.d*2.2){ const c = c0(q.ang), n = s0(q.ang); for (const L of v.lights){ const x = q.x + (c*L[0] - n*L[2])*v.sc, y = q.y + (n*L[0] + c*L[2])*v.sc; put3(S3.glow, x, L[1]*v.sc, y, 9, 1, .8, .45, .5); put3(S3.glow, x, L[1]*v.sc, y, 2.2, 1, .92, .65, .9); }
+      if (q.spec.sz >= 2 && !q.spec.land){ const fl = Math.max(0, Math.sin(time*1.3 + q.x*.01)), jb = q.jet[q.jet.length >> 1], x = q.x + c*58 - n*jb, y = q.y + n*58 + c*jb; put3(S3.glow, x, 9, y, 30 + 34*fl, 1, .82, .5, .35 + .4*fl); put3(S3.glow, x, 9, y, 4, 1, .95, .75, 1); } /* the harbour light at the head of the jetty */ } } }
 function spot3(q, id){ /* where one of a town's places stands in the world */ const v = TOWN3.get(q); if (!v || !v.spots[id]) return null; const s = v.spots[id], c = Math.cos(q.ang), n = Math.sin(q.ang); return [q.x + (c*s[0] - n*s[2])*v.sc, s[1]*v.sc, q.y + (n*s[0] + c*s[2])*v.sc]; }
 function camPort3(q){ /* ashore: stand off the anchorage and look in at the town, framed in the strip above the papers */ if (!q.b) buildTown(q); const cam = g3.camera, c = Math.cos(q.ang), n = Math.sin(q.ang), sc = q.spec.land ? .72 : 1, half = (q.span + 95)*sc, tau = 1.02, ptop = clamp(vw*.2049, 210, vh*.46), off = Math.round(vh/2 - ptop*.56);
   const hf = Math.tan(FOV3*Math.PI/360)*vw/(vh + 2*off), d = Math.max(half/hf*1.16, 260), ax = q.x - c*(q.depth*.3 - 22)*sc, az = q.y - n*(q.depth*.3 - 22)*sc; g3.d = d; g3.fx = ax; g3.fz = az; g3.port = true;
@@ -4817,17 +4839,17 @@ function portTags3(){ /* the name of each town in sight, upright on the screen *
   for (const [q, v] of TOWN3){ if (!v.g.visible || state === 'port' && q === curPort) continue; const c = Math.cos(q.ang), n = Math.sin(q.ang), a = -(q.depth*.5)*v.sc; v3.set(q.x + c*a, 62*v.sc, q.y + n*a).project(g3.camera); if (v3.z > 1 || v3.z < -1) continue; const x = (v3.x + 1)/2*vw, y = (1 - v3.y)/2*vh; if (x < -80 || x > vw + 80 || y < 0 || y > vh + 20) continue;
     const far = Math.hypot(q.x - g3.fx, q.y - g3.fz)/g3.d, al = clamp(2.6 - far, 0, 1); if (al <= 0) continue; cx.globalAlpha = al; cx.lineWidth = 4; cx.strokeStyle = 'rgba(8,25,30,.85)'; cx.font = '20px "IM Fell English SC", Georgia, serif'; cx.strokeText(q.name, x, y); cx.fillStyle = C.bone; cx.fillText(q.name, x, y);
     cx.font = '700 11px "Alegreya Sans", sans-serif'; cx.lineWidth = 3; const sub = q.nation.adj.toUpperCase() + (hostile(q.nk) ? ' · CLOSED TO YOU' : ''); cx.strokeText(sub, x, y + 14); cx.fillStyle = hostile(q.nk) ? '#ff8a73' : q.nation.tag; cx.fillText(sub, x, y + 14); } cx.globalAlpha = 1; }
-let frozen = false; /* tests stop the clock to compare pictures */
+let frozen = false, bad3 = 0; /* tests stop the clock to compare pictures */
 function frame(t){ toastTick(Math.min(.1, (t - last)/1000 || 0)); const dt = Math.min(.05, (t - last)/1000 || 0)*PACES[paceIdx][0];
   last = t; const held2 = chartOpen || menuOpen || paused || frozen; try { if (!held2){ const n = Math.ceil(PACES[paceIdx][0]);
-  for (let k = 0; k < n; k++) update(dt/n); } render(held2 ? 0 : dt); hud(); if (state === 'port' && !menuOpen) paintTown();
-  } catch (e){ cx.setTransform(1, 0, 0, 1, 0, 0); if (lastErr !== e.message){ lastErr = e.message;
+  for (let k = 0; k < n; k++) update(dt/n); } render(held2 ? 0 : dt); hud(); if (state === 'port' && !menuOpen) paintTown(); bad3 = 0;
+  } catch (e){ cx.setTransform(1, 0, 0, 1, 0, 0); if (gfx3 && ++bad3 >= 3){ bad3 = 0; g3Failed = true; setGfx(false); say('The 3D view failed, so the game has gone back to its 2D drawing.'); } if (lastErr !== e.message){ lastErr = e.message;
   console.error(e); } } /* one bad frame must never stop the game */ requestAnimationFrame(frame); }
 function start(data){
   data = data || {};
   const sz = +recall('zoom'); if (sz) zoomMul = clamp(sz, .3, 2);
   setDiff(recall('diff')); resize(); newGame(data.p ? data : null); setDiff(diff); refreshTitle();
-  setZoomTilt(recall('ztilt') !== '0', true); setGfx(recall('gfx') === '3d', true);
+  setZoomTilt(recall('ztilt') !== '0', true); { const gp = recall('gfx'); setGfx(gp ? gp === '3d' : location.hash !== '#test', true); } /* 3D unless you chose 2D; the test suites start from 2D */
   const sp = recall('pace'), sa = recall('aim'); setPace(sp == null ? 1 : +sp); setAssist(sa == null ? true : sa === '1');
   if (data.p){ $('title').hidden = true; state = 'play'; }
   requestAnimationFrame(frame);
@@ -4847,7 +4869,7 @@ if (location.hash === '#test') window.__sp = { update, ashore, openPort, closePo
   tradeSail, pickOnChart, pickClick, startTrade, tradePlan, tradeCall, get chartPick(){ return chartPick; }, get chartGeo(){ return chartGeo; },
   say, dock, think, assign, fleetSignal, dispatch, admits, repairCost, payRepairs, taskOut, get dispatches(){ return dispatches;
     }, get dispNew(){ return dispNew; }, MAXSQ, toastTick, get toastQ(){ return toastQ; },
-  setGfx, get gfx3(){ return gfx3; }, get ships3(){ return S3.n; }, get views3(){ return S3.views; }, get cls3(){ return S3.cls; }, get towns3(){ return TOWN3; }, buildTown3, get g3(){ return g3; }, spot3, hgt3, get land3(){ return g3 && g3.land; }, stillAir(){ drift.x = drift.y = 0; clouds.forEach((c, i) => { c.x = i*977 % 3200; c.y = i*613 % 3200; c.s = 700 + i*55; }); }, bench3(n){ const R = g3.rect, t = performance.now(); for (let i = 0; i < n; i++){ S3.pts.n = S3.glow.n = 0; sync3(R.x, R.y, R.x + R.s, R.y + R.s); fx3(); } return (performance.now() - t)/n; }, get draws3(){ return g3.renderer.info.render.calls; }, set3dRes(v){ g3res = v; size3(); }, setTilt(v){ tilt = tiltGoal = v; tiltSync(); }, get tilt(){ return tilt; }, get tiltGoal(){ return tiltGoal; }, toggleTilt, s2w, w2s, setZoom, get g3rect(){ return g3 && g3.rect; },
+  setGfx, get gfx3(){ return gfx3; }, get ships3(){ return S3.n; }, get views3(){ return S3.views; }, get cls3(){ return S3.cls; }, get towns3(){ return TOWN3; }, buildTown3, get g3(){ return g3; }, spot3, hgt3, get land3(){ return g3 && g3.land; }, stillAir(){ drift.x = drift.y = 0; clouds.forEach((c, i) => { c.x = i*977 % 3200; c.y = i*613 % 3200; c.s = 700 + i*55; }); }, bench3(n){ const R = g3.rect, t = performance.now(); for (let i = 0; i < n; i++){ S3.pts.n = S3.glow.n = 0; sync3(R.x, R.y, R.x + R.s, R.y + R.s); fx3(); } return (performance.now() - t)/n; }, get draws3(){ return g3.renderer.info.render.calls; }, set3dRes(v){ g3res = v; g3auto = false; size3(); }, govern3, get res3(){ return g3res; }, setTilt(v){ tilt = tiltGoal = v; tiltSync(); }, get tilt(){ return tilt; }, get tiltGoal(){ return tiltGoal; }, toggleTilt, s2w, w2s, setZoom, get g3rect(){ return g3 && g3.rect; },
   whereIs, get chartMark(){ return chartMark; }, setPace, get pace(){ return paceIdx; }, PACES, earn, makeShip,
   navyStop, shoreAction, spawnRival, rivalTick, RIVALS, get rivals(){ return rivals;
     }, get morale(){ return morale; }, set morale(v){ morale = v; }, get officers(){ return officers;
